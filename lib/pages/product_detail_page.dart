@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+import '../models/product_model.dart';
+import '../models/cart_item_model.dart';
+import '../services/local_storage_service.dart';
+
+class ProductDetailPage extends StatefulWidget {
+  final Product product;
+
+  const ProductDetailPage({super.key, required this.product});
+
+  @override
+  State<ProductDetailPage> createState() => _ProductDetailPageState();
+}
+
+class _ProductDetailPageState extends State<ProductDetailPage> {
+  int quantity = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text('Detail Produk')),
+      body: Column(
+        children: [
+          _buildImageSlider(),
+          Expanded(child: _buildContent()),
+          _buildQuantitySelector(),
+          _buildBottomButton(context),
+        ],
+      ),
+    );
+  }
+
+  // ================= IMAGE SLIDER =================
+  Widget _buildImageSlider() {
+    return SizedBox(
+      height: 260,
+      child: PageView.builder(
+        itemCount: widget.product.images.length,
+        itemBuilder: (context, index) {
+          return Image.asset(
+            widget.product.images[index],
+            fit: BoxFit.cover,
+            width: double.infinity,
+          );
+        },
+      ),
+    );
+  }
+
+  // ================= CONTENT =================
+  Widget _buildContent() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Nama Produk
+          Text(
+            widget.product.name,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          // Harga
+          Text(
+            'Rp ${widget.product.price.toStringAsFixed(0)}',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.blue,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          // Rating & Ulasan
+          Row(
+            children: [
+              const Icon(Icons.star, color: Colors.orange, size: 20),
+              const SizedBox(width: 4),
+              Text(widget.product.rating.toString()),
+              const SizedBox(width: 8),
+              const Text('(120 ulasan)'),
+            ],
+          ),
+
+          const SizedBox(height: 8),
+
+          // Stok
+          Text(
+            'Stok: ${widget.product.stock}',
+            style: const TextStyle(
+              color: Colors.green,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+
+          const Divider(height: 32),
+
+          // Deskripsi
+          const Text(
+            'Deskripsi Produk',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            widget.product.description,
+            style: const TextStyle(height: 1.5, color: Colors.black87),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ================= QUANTITY SELECTOR =================
+  Widget _buildQuantitySelector() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          const Text(
+            'Jumlah',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(width: 16),
+          IconButton(
+            onPressed: quantity > 1 ? () => setState(() => quantity--) : null,
+            icon: const Icon(Icons.remove),
+          ),
+          Text(
+            quantity.toString(),
+            style: const TextStyle(fontSize: 16),
+          ),
+          IconButton(
+            onPressed: quantity < widget.product.stock
+                ? () => setState(() => quantity++)
+                : null,
+            icon: const Icon(Icons.add),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'Stok: ${widget.product.stock}',
+            style: const TextStyle(color: Colors.grey),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ================= BOTTOM BUTTON =================
+  Widget _buildBottomButton(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.shade300,
+            blurRadius: 4,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // TAMBAH KE KERANJANG
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () async {
+                final cart = await LocalStorageService.getCart();
+
+                // cek jika produk sudah ada di cart
+                final index = cart.indexWhere(
+                    (item) => item.product.id == widget.product.id);
+
+                if (index != -1) {
+                  // sudah ada → update quantity
+                  final newQty = cart[index].quantity + quantity;
+                  if (newQty <= widget.product.stock) {
+                    cart[index].quantity = newQty;
+                  } else {
+                    cart[index].quantity = widget.product.stock;
+                  }
+                } else {
+                  cart.add(CartItem(product: widget.product, quantity: quantity));
+                }
+
+                await LocalStorageService.saveCart(cart);
+
+                if (!context.mounted) return;
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Produk berhasil ditambahkan ke keranjang')),
+                );
+              },
+              child: const Text('Tambah ke Keranjang'),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          // BELI SEKARANG
+          Expanded(
+            child: ElevatedButton(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Fitur beli sekarang belum dibuat'),
+                  ),
+                );
+              },
+              child: const Text('Beli Sekarang'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -4,6 +4,7 @@ import '../models/product_model.dart';
 import 'product_detail_page.dart';
 import 'cart_page.dart';
 import 'order_page.dart';
+import 'category_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -18,6 +19,8 @@ class _HomePageState extends State<HomePage> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
+  bool get isSearching => _searchController.text.trim().isNotEmpty;
+
   final List<String> categories = [
     'Elektronik',
     'Fashion',
@@ -26,27 +29,16 @@ class _HomePageState extends State<HomePage> {
     'Rumah Tangga',
   ];
 
-  // ================= INFINITE SCROLL =================
+  // ================= PRODUCT =================
   final List<Product> displayedProducts = [];
   List<Product> filteredProducts = [];
   int currentProductIndex = 0;
 
-  // ================= PAGES =================
-  late final List<Widget> pages;
-
   @override
   void initState() {
     super.initState();
-
-    pages = [
-      _homeContent(),
-      const Placeholder(), // Kategori
-      const CartPage(),    // Keranjang
-      const OrderPage(),   // Pesanan
-      const Placeholder(), // Akun
-    ];
-
     _loadMoreProducts();
+    _searchController.addListener(_filterProducts);
 
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
@@ -54,31 +46,24 @@ class _HomePageState extends State<HomePage> {
         _loadMoreProducts();
       }
     });
-
-    _searchController.addListener(_filterProducts);
   }
 
   void _loadMoreProducts() {
     for (int i = 0; i < 4; i++) {
       displayedProducts.add(productList[currentProductIndex]);
-      currentProductIndex++;
-
-      if (currentProductIndex >= productList.length) {
-        currentProductIndex = 0;
-      }
+      currentProductIndex =
+          (currentProductIndex + 1) % productList.length;
     }
     _filterProducts();
   }
 
   void _filterProducts() {
     final query = _searchController.text.toLowerCase();
-    if (query.isEmpty) {
-      filteredProducts = List.from(displayedProducts);
-    } else {
-      filteredProducts = displayedProducts
-          .where((product) => product.name.toLowerCase().contains(query))
-          .toList();
-    }
+    filteredProducts = query.isEmpty
+        ? List.from(displayedProducts)
+        : displayedProducts
+            .where((p) => p.name.toLowerCase().contains(query))
+            .toList();
     setState(() {});
   }
 
@@ -91,9 +76,11 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(),
-            _buildBanner(), // <- Banner Promo ditambahkan di sini
-            _buildCategory(),
-            if (_searchController.text.isEmpty) _buildRecommendation(),
+
+            if (!isSearching) _buildBanner(),
+            if (!isSearching) _buildCategory(),
+            if (!isSearching) _buildRecommendation(),
+
             _buildAllProduct(),
           ],
         ),
@@ -103,9 +90,17 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      _homeContent(),
+      const CategoryPage(),
+      const CartPage(),
+      const OrderPage(),
+      const Placeholder(),
+    ];
+
     return Scaffold(
       backgroundColor: Colors.grey[100],
-      body: _currentIndex == 0 ? _homeContent() : pages[_currentIndex],
+      body: pages[_currentIndex],
       bottomNavigationBar: _buildBottomNav(),
     );
   }
@@ -131,7 +126,6 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
           IconButton(
             icon: const Icon(Icons.notifications_none),
             onPressed: () {
@@ -141,7 +135,6 @@ class _HomePageState extends State<HomePage> {
               );
             },
           ),
-          const SizedBox(width: 8),
           IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
             onPressed: () {
@@ -156,7 +149,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ================= BANNER PROMO =================
+  // ================= BANNER =================
   Widget _buildBanner() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -165,28 +158,18 @@ class _HomePageState extends State<HomePage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           image: const DecorationImage(
-            image: AssetImage('assets/images/banner_promo.jpg'), // ganti dengan file banner kamu
+            image: AssetImage('assets/images/banner_promo.jpg'),
             fit: BoxFit.cover,
           ),
         ),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            gradient: LinearGradient(
-              colors: [Colors.black.withOpacity(0.3), Colors.black.withOpacity(0.1)],
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-            ),
-          ),
-          padding: const EdgeInsets.all(12),
-          alignment: Alignment.bottomLeft,
-          child: const Text(
-            'Promo Diskon • Flash Sale • Produk Unggulan • Event Tertentu',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+        padding: const EdgeInsets.all(12),
+        alignment: Alignment.bottomLeft,
+        child: const Text(
+          'Promo Diskon • Flash Sale • Produk Unggulan',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),
@@ -200,25 +183,36 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Kategori',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
+          const Text('Kategori',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           SizedBox(
             height: 40,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: categories.length,
-              itemBuilder: (context, index) {
-                return Container(
-                  margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+              itemBuilder: (_, index) {
+                final category = categories[index];
+                return GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CategoryPage(selectedCategory: category),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Center(child: Text(category)),
                   ),
-                  child: Center(child: Text(categories[index])),
                 );
               },
             ),
@@ -235,10 +229,8 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Rekomendasi',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
+          const Text('Rekomendasi',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
@@ -250,10 +242,8 @@ class _HomePageState extends State<HomePage> {
               mainAxisSpacing: 12,
               childAspectRatio: 3 / 4,
             ),
-            itemBuilder: (context, index) {
-              final product = productList[index];
-              return _productCard(product);
-            },
+            itemBuilder: (_, index) =>
+                _productCard(productList[index]),
           ),
         ],
       ),
@@ -262,14 +252,24 @@ class _HomePageState extends State<HomePage> {
 
   // ================= ALL PRODUCT =================
   Widget _buildAllProduct() {
+    if (filteredProducts.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(
+          child: Text('Produk tidak ditemukan',
+              style: TextStyle(color: Colors.grey)),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'All Product',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Text(
+            isSearching ? 'Hasil Pencarian' : 'All Product',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           GridView.builder(
@@ -282,10 +282,8 @@ class _HomePageState extends State<HomePage> {
               mainAxisSpacing: 12,
               childAspectRatio: 3 / 4,
             ),
-            itemBuilder: (context, index) {
-              final product = filteredProducts[index];
-              return _productCard(product);
-            },
+            itemBuilder: (_, index) =>
+                _productCard(filteredProducts[index]),
           ),
         ],
       ),
@@ -301,9 +299,7 @@ class _HomePageState extends State<HomePage> {
           MaterialPageRoute(
             builder: (_) => ProductDetailPage(product: product),
           ),
-        ).then((_) {
-          setState(() {});
-        });
+        );
       },
       child: Container(
         decoration: BoxDecoration(
@@ -313,28 +309,20 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             Expanded(
-              child: Image.asset(
-                product.images.first,
-                fit: BoxFit.cover,
-              ),
+              child: Image.asset(product.images.first, fit: BoxFit.cover),
             ),
             Padding(
               padding: const EdgeInsets.all(8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    product.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text(product.name,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
                   Text(
                     'Rp ${product.price.toStringAsFixed(0)}',
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue,
-                    ),
+                        color: Colors.blue, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -349,14 +337,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildBottomNav() {
     return BottomNavigationBar(
       currentIndex: _currentIndex,
-      onTap: (index) {
-        setState(() {
-          _currentIndex = index;
-          if (_currentIndex == 0) {
-            _loadMoreProducts();
-          }
-        });
-      },
+      onTap: (index) => setState(() => _currentIndex = index),
       type: BottomNavigationBarType.fixed,
       items: const [
         BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),

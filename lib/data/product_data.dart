@@ -8,6 +8,7 @@ final List<Product> productList = [
     description: 'Laptop gaming dengan performa tinggi dan desain stylish.',
     stock: 10,
     rating: 4.5,
+    category: 'Elektronik',
     images: [
       'assets/images/laptop1.png',
       'assets/images/laptop2.png',
@@ -20,6 +21,7 @@ final List<Product> productList = [
     description: 'Sepatu sneakers nyaman untuk kegiatan sehari-hari.',
     stock: 25,
     rating: 4.3,
+    category: 'Fashion',
     images: [
       'assets/images/sepatu1.png',
       'assets/images/sepatu2.png',
@@ -32,6 +34,7 @@ final List<Product> productList = [
     description: 'Rice cooker praktis dengan fitur otomatis.',
     stock: 15,
     rating: 4.6,
+    category: 'Rumah Tangga',
     images: [
       'assets/images/ricecooker.png',
     ],

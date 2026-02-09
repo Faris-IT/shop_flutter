@@ -16,6 +16,7 @@ class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
 
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
 
   final List<String> categories = [
     'Elektronik',
@@ -27,6 +28,7 @@ class _HomePageState extends State<HomePage> {
 
   // ================= INFINITE SCROLL =================
   final List<Product> displayedProducts = [];
+  List<Product> filteredProducts = [];
   int currentProductIndex = 0;
 
   // ================= PAGES =================
@@ -52,6 +54,8 @@ class _HomePageState extends State<HomePage> {
         _loadMoreProducts();
       }
     });
+
+    _searchController.addListener(_filterProducts);
   }
 
   void _loadMoreProducts() {
@@ -62,6 +66,18 @@ class _HomePageState extends State<HomePage> {
       if (currentProductIndex >= productList.length) {
         currentProductIndex = 0;
       }
+    }
+    _filterProducts();
+  }
+
+  void _filterProducts() {
+    final query = _searchController.text.toLowerCase();
+    if (query.isEmpty) {
+      filteredProducts = List.from(displayedProducts);
+    } else {
+      filteredProducts = displayedProducts
+          .where((product) => product.name.toLowerCase().contains(query))
+          .toList();
     }
     setState(() {});
   }
@@ -75,8 +91,9 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(),
+            _buildBanner(), // <- Banner Promo ditambahkan di sini
             _buildCategory(),
-            _buildRecommendation(),
+            if (_searchController.text.isEmpty) _buildRecommendation(),
             _buildAllProduct(),
           ],
         ),
@@ -101,6 +118,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           Expanded(
             child: TextField(
+              controller: _searchController,
               decoration: InputDecoration(
                 hintText: 'Cari produk...',
                 prefixIcon: const Icon(Icons.search),
@@ -114,12 +132,63 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.location_on_outlined),
+          IconButton(
+            icon: const Icon(Icons.notifications_none),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const OrderPage()),
+              );
+            },
+          ),
           const SizedBox(width: 8),
-          const Icon(Icons.notifications_none),
-          const SizedBox(width: 8),
-          const Icon(Icons.shopping_cart_outlined),
+          IconButton(
+            icon: const Icon(Icons.shopping_cart_outlined),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CartPage()),
+              );
+            },
+          ),
         ],
+      ),
+    );
+  }
+
+  // ================= BANNER PROMO =================
+  Widget _buildBanner() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Container(
+        height: 150,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          image: const DecorationImage(
+            image: AssetImage('assets/images/banner_promo.jpg'), // ganti dengan file banner kamu
+            fit: BoxFit.cover,
+          ),
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: LinearGradient(
+              colors: [Colors.black.withOpacity(0.3), Colors.black.withOpacity(0.1)],
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+            ),
+          ),
+          padding: const EdgeInsets.all(12),
+          alignment: Alignment.bottomLeft,
+          child: const Text(
+            'Promo Diskon • Flash Sale • Produk Unggulan • Event Tertentu',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -144,8 +213,7 @@ class _HomePageState extends State<HomePage> {
               itemBuilder: (context, index) {
                 return Container(
                   margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -207,7 +275,7 @@ class _HomePageState extends State<HomePage> {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: displayedProducts.length,
+            itemCount: filteredProducts.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
@@ -215,7 +283,7 @@ class _HomePageState extends State<HomePage> {
               childAspectRatio: 3 / 4,
             ),
             itemBuilder: (context, index) {
-              final product = displayedProducts[index];
+              final product = filteredProducts[index];
               return _productCard(product);
             },
           ),
@@ -234,7 +302,6 @@ class _HomePageState extends State<HomePage> {
             builder: (_) => ProductDetailPage(product: product),
           ),
         ).then((_) {
-          // reload halaman untuk update cart / rekomendasi jika perlu
           setState(() {});
         });
       },
@@ -286,7 +353,6 @@ class _HomePageState extends State<HomePage> {
         setState(() {
           _currentIndex = index;
           if (_currentIndex == 0) {
-            // reload home content jika diperlukan
             _loadMoreProducts();
           }
         });

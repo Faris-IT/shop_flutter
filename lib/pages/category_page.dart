@@ -10,11 +10,11 @@ class CategoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final categories = [
-      'Elektronik',
-      'Fashion',
-      'Makanan',
-      'Kesehatan',
-      'Rumah Tangga',
+      'Hardware',
+      'Peripheral',
+      'Networking',
+      'Software',
+      'Aksesoris & Consumables',
     ];
 
     return Scaffold(

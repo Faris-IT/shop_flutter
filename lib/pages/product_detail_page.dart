@@ -15,11 +15,54 @@ class ProductDetailPage extends StatefulWidget {
 class _ProductDetailPageState extends State<ProductDetailPage> {
   int quantity = 1;
 
+  bool isWishlist = false;
+  bool isFavorite = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFavoriteWishlistStatus();
+  }
+
+  Future<void> _loadFavoriteWishlistStatus() async {
+    isWishlist =
+        await LocalStorageService.isInWishlist(widget.product.id);
+    isFavorite =
+        await LocalStorageService.isInFavorite(widget.product.id);
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Detail Produk')),
+      appBar: AppBar(
+        title: const Text('Detail Produk'),
+        actions: [
+          IconButton(
+            icon: Icon(
+              isFavorite ? Icons.favorite : Icons.favorite_outline,
+              color: Colors.red,
+            ),
+            onPressed: () async {
+              await LocalStorageService.toggleFavorite(widget.product);
+              isFavorite = !isFavorite;
+              setState(() {});
+            },
+          ),
+          IconButton(
+            icon: Icon(
+              isWishlist ? Icons.bookmark : Icons.bookmark_border,
+              color: Colors.blue,
+            ),
+            onPressed: () async {
+              await LocalStorageService.toggleWishlist(widget.product);
+              isWishlist = !isWishlist;
+              setState(() {});
+            },
+          ),
+        ],
+      ),
       body: Column(
         children: [
           _buildImageSlider(),
@@ -78,7 +121,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
           const SizedBox(height: 8),
 
-          // Rating & Ulasan
+          // Rating
           Row(
             children: [
               const Icon(Icons.star, color: Colors.orange, size: 20),
@@ -131,7 +174,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           ),
           const SizedBox(width: 16),
           IconButton(
-            onPressed: quantity > 1 ? () => setState(() => quantity--) : null,
+            onPressed: quantity > 1
+                ? () => setState(() => quantity--)
+                : null,
             icon: const Icon(Icons.remove),
           ),
           Text(
@@ -176,20 +221,22 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               onPressed: () async {
                 final cart = await LocalStorageService.getCart();
 
-                // cek jika produk sudah ada di cart
                 final index = cart.indexWhere(
-                    (item) => item.product.id == widget.product.id);
+                  (item) => item.product.id == widget.product.id,
+                );
 
                 if (index != -1) {
-                  // sudah ada → update quantity
                   final newQty = cart[index].quantity + quantity;
-                  if (newQty <= widget.product.stock) {
-                    cart[index].quantity = newQty;
-                  } else {
-                    cart[index].quantity = widget.product.stock;
-                  }
+                  cart[index].quantity = newQty <= widget.product.stock
+                      ? newQty
+                      : widget.product.stock;
                 } else {
-                  cart.add(CartItem(product: widget.product, quantity: quantity));
+                  cart.add(
+                    CartItem(
+                      product: widget.product,
+                      quantity: quantity,
+                    ),
+                  );
                 }
 
                 await LocalStorageService.saveCart(cart);
@@ -198,7 +245,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                      content: Text('Produk berhasil ditambahkan ke keranjang')),
+                    content:
+                        Text('Produk berhasil ditambahkan ke keranjang'),
+                  ),
                 );
               },
               child: const Text('Tambah ke Keranjang'),

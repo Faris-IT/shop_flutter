@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import '../models/product_model.dart';
+import '../services/local_storage_service.dart';
+import 'product_detail_page.dart';
+
+class WishlistPage extends StatefulWidget {
+  const WishlistPage({super.key});
+
+  @override
+  State<WishlistPage> createState() => _WishlistPageState();
+}
+
+class _WishlistPageState extends State<WishlistPage> {
+  List<Product> wishlist = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWishlist();
+  }
+
+  Future<void> _loadWishlist() async {
+    wishlist = await LocalStorageService.getWishlist();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Wishlist')),
+      body: wishlist.isEmpty
+          ? const Center(child: Text('Wishlist kosong'))
+          : GridView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: wishlist.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 3 / 4,
+              ),
+              itemBuilder: (context, index) {
+                final product = wishlist[index];
+                return GestureDetector(
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ProductDetailPage(product: product),
+                      ),
+                    );
+                    _loadWishlist();
+                  },
+                  child: Card(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Image.asset(product.images.first, fit: BoxFit.cover),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(product.name, maxLines: 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}

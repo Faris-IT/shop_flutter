@@ -5,6 +5,8 @@ import 'product_detail_page.dart';
 import 'cart_page.dart';
 import 'order_page.dart';
 import 'category_page.dart';
+import 'favorite_page.dart';
+import 'wishlist_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -111,6 +113,7 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
+          // SEARCH
           Expanded(
             child: TextField(
               controller: _searchController,
@@ -126,15 +129,36 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
+
+          // FAVORITE
           IconButton(
-            icon: const Icon(Icons.notifications_none),
+            icon: const Icon(Icons.favorite_border),
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const OrderPage()),
+                MaterialPageRoute(builder: (_) => const FavoritePage()),
               );
             },
           ),
+
+          // WISHLIST
+          IconButton(
+            icon: const Icon(Icons.bookmark_border),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const WishlistPage()),
+              );
+            },
+          ),
+
+          // NOTIFICATION (dummy)
+          IconButton(
+            icon: const Icon(Icons.notifications_none),
+            onPressed: () {},
+          ),
+
+          // CART
           IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
             onPressed: () {
@@ -256,8 +280,10 @@ class _HomePageState extends State<HomePage> {
       return const Padding(
         padding: EdgeInsets.all(32),
         child: Center(
-          child: Text('Produk tidak ditemukan',
-              style: TextStyle(color: Colors.grey)),
+          child: Text(
+            'Produk tidak ditemukan',
+            style: TextStyle(color: Colors.grey),
+          ),
         ),
       );
     }
@@ -309,20 +335,27 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             Expanded(
-              child: Image.asset(product.images.first, fit: BoxFit.cover),
+              child: Image.asset(
+                product.images.first,
+                fit: BoxFit.cover,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Rp ${product.price.toStringAsFixed(0)}',
                     style: const TextStyle(
-                        color: Colors.blue, fontWeight: FontWeight.bold),
+                        color: Colors.blue,
+                        fontWeight: FontWeight.bold),
                   ),
                 ],
               ),

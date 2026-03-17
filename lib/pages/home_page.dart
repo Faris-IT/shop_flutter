@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/product_data.dart';
 import '../models/product_model.dart';
+import '../services/local_storage_service.dart';
 import 'product_detail_page.dart';
 import 'cart_page.dart';
 import 'order_page.dart';
@@ -35,11 +36,19 @@ class _HomePageState extends State<HomePage> {
   List<Product> filteredProducts = [];
   int currentProductIndex = 0;
 
+  // ================= RECOMMENDATION =================
+  List<Product> recommendedProducts = [];
+
   @override
   void initState() {
     super.initState();
     _loadMoreProducts();
-    _searchController.addListener(_filterProducts);
+    _loadRecommendations();
+
+    _searchController.addListener(() async {
+      _filterProducts();
+      await _loadRecommendations(); // 🔥 update realtime
+    });
 
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
@@ -49,6 +58,7 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  // ================= LOAD PRODUCT =================
   void _loadMoreProducts() {
     for (int i = 0; i < 4; i++) {
       displayedProducts.add(productList[currentProductIndex]);
@@ -60,12 +70,63 @@ class _HomePageState extends State<HomePage> {
 
   void _filterProducts() {
     final query = _searchController.text.toLowerCase();
+
     filteredProducts = query.isEmpty
         ? List.from(displayedProducts)
         : displayedProducts
             .where((p) => p.name.toLowerCase().contains(query))
             .toList();
+
     setState(() {});
+  }
+
+  // ================= SMART RECOMMENDATION (UPDATED) =================
+  Future<List<Product>> getSmartRecommendations() async {
+    final cart = await LocalStorageService.getCart();
+    final wishlist = await LocalStorageService.getWishlist();
+
+    List<Product> result = [];
+
+    // 🔥 PRIORITAS 1: CART (TERAKHIR)
+    if (cart.isNotEmpty) {
+      final lastProduct = cart.last.product;
+
+      result = productList
+          .where((p) =>
+              p.category == lastProduct.category &&
+              p.id != lastProduct.id)
+          .toList();
+    }
+
+    // 🔥 PRIORITAS 2: WISHLIST (TERAKHIR)
+    else if (wishlist.isNotEmpty) {
+      final lastProduct = wishlist.last;
+
+      result = productList
+          .where((p) =>
+              p.category == lastProduct.category &&
+              p.id != lastProduct.id)
+          .toList();
+    }
+
+    // 🔥 FALLBACK RANDOM
+    else {
+      result = List<Product>.from(productList);
+    }
+
+    // 🔥 BIAR SELALU BERUBAH
+    result.shuffle();
+
+    return result.take(6).toList();
+  }
+
+  Future<void> _loadRecommendations() async {
+    final data = await getSmartRecommendations();
+
+    setState(() {
+      recommendedProducts = []; // 🔥 clear lama
+      recommendedProducts = data; // 🔥 isi baru
+    });
   }
 
   // ================= HOME CONTENT =================
@@ -112,7 +173,6 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          // SEARCH
           Expanded(
             child: TextField(
               controller: _searchController,
@@ -131,31 +191,30 @@ class _HomePageState extends State<HomePage> {
 
           const SizedBox(width: 8),
 
-          // WISHLIST (satu-satunya fitur simpan)
           IconButton(
             icon: const Icon(Icons.bookmark_border),
-            onPressed: () {
-              Navigator.push(
+            onPressed: () async {
+              await Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const WishlistPage()),
               );
+              await _loadRecommendations();
             },
           ),
 
-          // NOTIFICATION (dummy)
           IconButton(
             icon: const Icon(Icons.notifications_none),
             onPressed: () {},
           ),
 
-          // CART
           IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
-            onPressed: () {
-              Navigator.push(
+            onPressed: () async {
+              await Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const CartPage()),
               );
+              await _loadRecommendations();
             },
           ),
         ],
@@ -190,7 +249,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ================= KATEGORI =================
+  // ================= CATEGORY =================
   Widget _buildCategory() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -236,20 +295,24 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ================= REKOMENDASI =================
+  // ================= RECOMMENDATION =================
   Widget _buildRecommendation() {
+    if (recommendedProducts.isEmpty) return const SizedBox();
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Rekomendasi',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const Text(
+            'Rekomendasi Untuk Kamu',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: 2,
+            itemCount: recommendedProducts.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
@@ -257,7 +320,7 @@ class _HomePageState extends State<HomePage> {
               childAspectRatio: 3 / 4,
             ),
             itemBuilder: (_, index) =>
-                _productCard(productList[index]),
+                _productCard(recommendedProducts[index]),
           ),
         ],
       ),
@@ -309,13 +372,14 @@ class _HomePageState extends State<HomePage> {
   // ================= PRODUCT CARD =================
   Widget _productCard(Product product) {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => ProductDetailPage(product: product),
           ),
         );
+        await _loadRecommendations();
       },
       child: Container(
         decoration: BoxDecoration(

@@ -26,8 +26,34 @@ class LocalStorageService {
         .toList();
   }
 
+  // 🔥 ADD / UPDATE CART (ANTI DUPLIKAT)
+  static Future<void> addToCart(Product product, int quantity) async {
+    final cart = await getCart();
+
+    final index = cart.indexWhere((e) => e.product.id == product.id);
+
+    if (index != -1) {
+      // jika sudah ada → update qty
+      cart[index].quantity += quantity;
+    } else {
+      cart.add(CartItem(product: product, quantity: quantity));
+    }
+
+    await saveCart(cart);
+  }
+
+  static Future<void> updateQuantity(int index, int quantity) async {
+    final cart = await getCart();
+
+    if (index >= 0 && index < cart.length) {
+      cart[index].quantity = quantity;
+      await saveCart(cart);
+    }
+  }
+
   static Future<void> removeItem(int index) async {
     final cart = await getCart();
+
     if (index >= 0 && index < cart.length) {
       cart.removeAt(index);
       await saveCart(cart);
@@ -69,6 +95,12 @@ class LocalStorageService {
 
   // =================== WISHLIST ===================
 
+  static Future<void> saveWishlist(List<Product> items) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = items.map((e) => jsonEncode(e.toMap())).toList();
+    await prefs.setStringList(wishlistKey, jsonList);
+  }
+
   static Future<List<Product>> getWishlist() async {
     final prefs = await SharedPreferences.getInstance();
     final jsonList = prefs.getStringList(wishlistKey) ?? [];
@@ -78,25 +110,30 @@ class LocalStorageService {
         .toList();
   }
 
+  // 🔥 TOGGLE (ADD / REMOVE)
   static Future<void> toggleWishlist(Product product) async {
-    final prefs = await SharedPreferences.getInstance();
     final list = await getWishlist();
 
-    final exists = list.any((p) => p.id == product.id);
+    final index = list.indexWhere((p) => p.id == product.id);
 
-    if (exists) {
-      list.removeWhere((p) => p.id == product.id);
+    if (index != -1) {
+      list.removeAt(index);
     } else {
       list.add(product);
     }
 
-    final jsonList = list.map((e) => jsonEncode(e.toMap())).toList();
-    await prefs.setStringList(wishlistKey, jsonList);
+    await saveWishlist(list);
   }
 
   static Future<bool> isInWishlist(int productId) async {
     final list = await getWishlist();
     return list.any((p) => p.id == productId);
+  }
+
+  static Future<void> removeFromWishlist(int productId) async {
+    final list = await getWishlist();
+    list.removeWhere((p) => p.id == productId);
+    await saveWishlist(list);
   }
 
   static Future<void> clearWishlist() async {

@@ -12,6 +12,8 @@ class CartPage extends StatefulWidget {
 
 class _CartPageState extends State<CartPage> {
   List<CartItem> cartItems = [];
+  List<bool> selectedItems = [];
+  bool selectAll = false;
 
   @override
   void initState() {
@@ -19,20 +21,39 @@ class _CartPageState extends State<CartPage> {
     _loadCart();
   }
 
-  // Load cart dari SharedPreferences
-  void _loadCart() async {
+  // ================= LOAD CART =================
+  Future<void> _loadCart() async {
     cartItems = await LocalStorageService.getCart();
+    selectedItems = List.generate(cartItems.length, (_) => false);
+    selectAll = false;
     setState(() {});
   }
 
-  // Hapus item dari cart
+  // ================= SELECT ALL =================
+  void _toggleSelectAll(bool? value) {
+    selectAll = value ?? false;
+    selectedItems = List.generate(cartItems.length, (_) => selectAll);
+    setState(() {});
+  }
+
+  // ================= SELECT ITEM =================
+  void _toggleItem(int index, bool? value) {
+    selectedItems[index] = value ?? false;
+
+    // cek apakah semua terpilih
+    selectAll = selectedItems.every((e) => e);
+
+    setState(() {});
+  }
+
+  // ================= HAPUS ITEM =================
   void _removeItem(int index) async {
     cartItems.removeAt(index);
     await LocalStorageService.saveCart(cartItems);
-    setState(() {});
+    await _loadCart();
   }
 
-  // Hapus semua item di cart
+  // ================= CLEAR CART =================
   void _clearCart() async {
     if (cartItems.isEmpty) return;
 
@@ -40,7 +61,7 @@ class _CartPageState extends State<CartPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Konfirmasi'),
-        content: const Text('Apakah kamu yakin ingin menghapus semua barang?'),
+        content: const Text('Hapus semua barang?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -57,18 +78,61 @@ class _CartPageState extends State<CartPage> {
     if (confirm ?? false) {
       cartItems.clear();
       await LocalStorageService.saveCart(cartItems);
-      setState(() {});
+      await _loadCart();
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Semua barang telah dihapus')),
+        const SnackBar(content: Text('Semua barang dihapus')),
       );
     }
   }
 
-  // Total harga
-  double get totalPrice => cartItems.fold(
-        0,
-        (sum, item) => sum + (item.product.price * item.quantity),
+  // ================= TOTAL =================
+  double get totalPrice {
+    double total = 0;
+    for (int i = 0; i < cartItems.length; i++) {
+      if (selectedItems[i]) {
+        total += cartItems[i].product.price * cartItems[i].quantity;
+      }
+    }
+    return total;
+  }
+
+  // ================= CHECKOUT =================
+  Future<void> _checkout() async {
+    final selected = <CartItem>[];
+
+    for (int i = 0; i < cartItems.length; i++) {
+      if (selectedItems[i]) {
+        selected.add(cartItems[i]);
+      }
+    }
+
+    if (selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih produk terlebih dahulu')),
       );
+      return;
+    }
+
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CheckoutPage(selectedItems: selected),
+      ),
+    );
+
+    // jika bayar berhasil
+    if (result == true) {
+      for (int i = selectedItems.length - 1; i >= 0; i--) {
+        if (selectedItems[i]) {
+          cartItems.removeAt(i);
+        }
+      }
+
+      await LocalStorageService.saveCart(cartItems);
+      await _loadCart();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +142,6 @@ class _CartPageState extends State<CartPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.delete_forever),
-            tooltip: 'Hapus Semua',
             onPressed: _clearCart,
           ),
         ],
@@ -87,11 +150,27 @@ class _CartPageState extends State<CartPage> {
           ? const Center(child: Text('Keranjang kosong'))
           : Column(
               children: [
+                // ================= PILIH SEMUA =================
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: selectAll,
+                        onChanged: _toggleSelectAll,
+                      ),
+                      const Text('Pilih Semua'),
+                    ],
+                  ),
+                ),
+
+                // ================= LIST =================
                 Expanded(
                   child: ListView.builder(
                     itemCount: cartItems.length,
                     itemBuilder: (context, index) {
                       final item = cartItems[index];
+
                       return Card(
                         margin: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 8),
@@ -99,13 +178,24 @@ class _CartPageState extends State<CartPage> {
                           padding: const EdgeInsets.all(8),
                           child: Row(
                             children: [
+                              // CHECKBOX
+                              Checkbox(
+                                value: selectedItems[index],
+                                onChanged: (value) =>
+                                    _toggleItem(index, value),
+                              ),
+
+                              // IMAGE
                               Image.asset(
                                 item.product.images.first,
                                 width: 70,
                                 height: 70,
                                 fit: BoxFit.cover,
                               ),
+
                               const SizedBox(width: 12),
+
+                              // INFO
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,7 +203,6 @@ class _CartPageState extends State<CartPage> {
                                     Text(
                                       item.product.name,
                                       style: const TextStyle(
-                                        fontSize: 16,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -125,10 +214,12 @@ class _CartPageState extends State<CartPage> {
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
+
                                     const SizedBox(height: 4),
+
+                                    // QUANTITY
                                     Row(
                                       children: [
-                                        const Text('Jumlah: '),
                                         IconButton(
                                           icon: const Icon(Icons.remove),
                                           onPressed: item.quantity > 1
@@ -160,9 +251,11 @@ class _CartPageState extends State<CartPage> {
                                   ],
                                 ),
                               ),
+
+                              // DELETE
                               IconButton(
-                                icon:
-                                    const Icon(Icons.delete, color: Colors.red),
+                                icon: const Icon(Icons.delete,
+                                    color: Colors.red),
                                 onPressed: () => _removeItem(index),
                               ),
                             ],
@@ -173,7 +266,7 @@ class _CartPageState extends State<CartPage> {
                   ),
                 ),
 
-                // ======= FOOTER TOTAL + CHECKOUT =======
+                // ================= FOOTER =================
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -186,27 +279,18 @@ class _CartPageState extends State<CartPage> {
                     ],
                   ),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Total: Rp ${totalPrice.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: Text(
+                          'Total: Rp ${totalPrice.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
                       ElevatedButton(
-                        onPressed: () async {
-                          // tunggu CheckoutPage selesai
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const CheckoutPage(),
-                            ),
-                          );
-                          // reload cart setelah kembali dari checkout
-                          _loadCart();
-                        },
+                        onPressed: _checkout,
                         child: const Text('Checkout'),
                       ),
                     ],

@@ -4,14 +4,16 @@ import '../models/order_model.dart';
 import '../services/local_storage_service.dart';
 
 class CheckoutPage extends StatefulWidget {
-  const CheckoutPage({super.key});
+  final List<CartItem> selectedItems;
+
+  const CheckoutPage({super.key, required this.selectedItems});
 
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
-  List<CartItem> cartItems = [];
+  late List<CartItem> items;
 
   String selectedShipping = 'Reguler';
   String selectedPayment = 'Transfer Bank';
@@ -21,16 +23,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   void initState() {
     super.initState();
-    _loadCart();
+    items = widget.selectedItems;
   }
 
-  void _loadCart() async {
-    cartItems = await LocalStorageService.getCart();
-    if (!mounted) return;
-    setState(() {});
-  }
-
-  double get totalPrice => cartItems.fold(
+  double get totalPrice => items.fold(
         0,
         (sum, item) => sum + (item.product.price * item.quantity),
       );
@@ -39,8 +35,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
-      body: cartItems.isEmpty
-          ? const Center(child: Text('Keranjang kosong'))
+      body: items.isEmpty
+          ? const Center(child: Text('Tidak ada produk dipilih'))
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -66,8 +62,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= WIDGET =================
-
+  // ================= TITLE =================
   Widget _sectionTitle(String title) {
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
@@ -78,6 +73,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ================= ADDRESS =================
   Widget _addressSection() {
     return TextField(
       controller: addressController,
@@ -89,6 +85,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ================= SHIPPING =================
   Widget _shippingMethod() {
     return Column(
       children: [
@@ -112,6 +109,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ================= PAYMENT =================
   Widget _paymentMethod() {
     return Column(
       children: [
@@ -135,10 +133,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ================= SUMMARY =================
   Widget _orderSummary() {
     return Column(
-      children: cartItems.map((item) {
+      children: items.map((item) {
         return ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Image.asset(
+            item.product.images.first,
+            width: 50,
+            height: 50,
+            fit: BoxFit.cover,
+          ),
           title: Text(item.product.name),
           subtitle: Text(
             '${item.quantity} x Rp ${item.product.price.toStringAsFixed(0)}',
@@ -151,6 +157,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ================= PAY BUTTON =================
   Widget _payButton() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -161,13 +168,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            'Total: Rp ${totalPrice.toStringAsFixed(0)}',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
+          Expanded(
+            child: Text(
+              'Total: Rp ${totalPrice.toStringAsFixed(0)}',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           ElevatedButton(
@@ -180,7 +188,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   // ================= PAY =================
-
   void _payNow() async {
     if (addressController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -189,17 +196,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return;
     }
 
-    if (cartItems.isEmpty) {
+    if (items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Keranjang kosong')),
+        const SnackBar(content: Text('Tidak ada produk dipilih')),
       );
       return;
     }
 
-    // 🔹 1️⃣ Buat Order baru
+    // 🔹 BUAT ORDER
     final order = Order(
       id: DateTime.now().millisecondsSinceEpoch,
-      items: cartItems,
+      items: items,
       total: totalPrice,
       address: addressController.text,
       shippingMethod: selectedShipping,
@@ -208,20 +215,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
       createdAt: DateTime.now(),
     );
 
-    // 🔹 2️⃣ Simpan order ke shared_preferences
+    // 🔹 SIMPAN ORDER
     await LocalStorageService.addOrder(order);
-
-    // 🔹 3️⃣ Kosongkan cart
-    await LocalStorageService.saveCart([]);
 
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Pembayaran berhasil, order tersimpan')),
+      const SnackBar(content: Text('Pembayaran berhasil')),
     );
 
-    // 🔹 4️⃣ Kembali ke Home / halaman awal
-    Navigator.popUntil(context, (route) => route.isFirst);
+    // 🔹 KIRIM SIGNAL KE CART PAGE
+    Navigator.pop(context, true);
   }
 }
-

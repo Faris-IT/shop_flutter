@@ -1,64 +1,174 @@
 import 'package:flutter/material.dart';
 import '../data/product_data.dart';
+import '../models/product_model.dart';
 import 'product_detail_page.dart';
 
-class CategoryPage extends StatelessWidget {
+class CategoryPage extends StatefulWidget {
   final String? selectedCategory;
 
   const CategoryPage({super.key, this.selectedCategory});
 
   @override
-  Widget build(BuildContext context) {
-    final categories = [
-      'Hardware',
-      'Peripheral',
-      'Networking',
-      'Software',
-      'Aksesoris & Consumables',
-    ];
+  State<CategoryPage> createState() => _CategoryPageState();
+}
 
+class _CategoryPageState extends State<CategoryPage> {
+  final TextEditingController _searchController = TextEditingController();
+
+  final List<Map<String, dynamic>> categories = [
+    {'name': 'Hardware', 'icon': Icons.memory},
+    {'name': 'Peripheral', 'icon': Icons.mouse},
+    {'name': 'Networking', 'icon': Icons.router},
+    {'name': 'Software', 'icon': Icons.apps},
+    {'name': 'Aksesoris & Consumables', 'icon': Icons.build},
+  ];
+
+  List<Map<String, dynamic>> filteredCategories = [];
+
+  @override
+  void initState() {
+    super.initState();
+    filteredCategories = categories;
+    _searchController.addListener(_filterCategory);
+  }
+
+  void _filterCategory() {
+    final query = _searchController.text.toLowerCase();
+    setState(() {
+      filteredCategories = categories
+          .where((cat) =>
+              cat['name'].toString().toLowerCase().contains(query))
+          .toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: Text(selectedCategory ?? 'Kategori'),
+        title: Text(widget.selectedCategory ?? 'Kategori'),
       ),
-      body: selectedCategory == null
-          ? _buildCategoryList(context, categories)
-          : _buildProductByCategory(context, selectedCategory!),
+      body: widget.selectedCategory == null
+          ? _buildCategoryPage()
+          : _buildProductByCategory(widget.selectedCategory!),
     );
   }
 
-  // ================= LIST KATEGORI =================
-  Widget _buildCategoryList(BuildContext context, List<String> categories) {
-    return ListView.builder(
+  // ================= HALAMAN KATEGORI =================
+  Widget _buildCategoryPage() {
+    return Column(
+      children: [
+        _buildSearchBar(),
+        Expanded(child: _buildCategoryGrid()),
+      ],
+    );
+  }
+
+  // ================= SEARCH BAR =================
+  Widget _buildSearchBar() {
+    return Padding(
       padding: const EdgeInsets.all(16),
-      itemCount: categories.length,
-      itemBuilder: (_, index) {
-        final category = categories[index];
-        return Card(
-          child: ListTile(
-            title: Text(category),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      CategoryPage(selectedCategory: category),
-                ),
-              );
-            },
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          hintText: 'Cari kategori',
+          prefixIcon: const Icon(Icons.search),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(30),
+            borderSide: BorderSide.none,
           ),
+        ),
+      ),
+    );
+  }
+
+  // ================= GRID KATEGORI =================
+  Widget _buildCategoryGrid() {
+    if (filteredCategories.isEmpty) {
+      return const Center(
+        child: Text(
+          'Kategori tidak ditemukan',
+          style: TextStyle(color: Colors.grey),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: filteredCategories.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 3 / 2.3,
+      ),
+      itemBuilder: (context, index) {
+        final category = filteredCategories[index];
+        return _categoryCard(
+          name: category['name'],
+          icon: category['icon'],
         );
       },
     );
   }
 
+  // ================= CARD KATEGORI =================
+  Widget _categoryCard({
+    required String name,
+    required IconData icon,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CategoryPage(selectedCategory: name),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 6,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: Colors.blue.withOpacity(0.1),
+              child: Icon(icon, color: Colors.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ================= PRODUK PER KATEGORI =================
-  Widget _buildProductByCategory(
-      BuildContext context, String category) {
-    final products = productList
-        .where((p) => p.category == category)
-        .toList();
+  Widget _buildProductByCategory(String category) {
+    final List<Product> products =
+        productList.where((p) => p.category == category).toList();
 
     if (products.isEmpty) {
       return const Center(

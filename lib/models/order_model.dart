@@ -8,7 +8,6 @@ class Order {
   final String shippingMethod;
   final String paymentMethod;
   final String status; // contoh: "Diproses", "Dikirim", "Selesai"
-
   final DateTime createdAt;
 
   Order({
@@ -22,6 +21,7 @@ class Order {
     required this.createdAt,
   });
 
+  // --------------------- Konversi ke Map ---------------------
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -35,6 +35,7 @@ class Order {
     };
   }
 
+  // --------------------- Buat dari Map ---------------------
   factory Order.fromMap(Map<String, dynamic> map) {
     return Order(
       id: map['id'],
@@ -46,6 +47,29 @@ class Order {
       paymentMethod: map['paymentMethod'],
       status: map['status'],
       createdAt: DateTime.parse(map['createdAt']),
+    );
+  }
+
+  // --------------------- Salin dengan perubahan ---------------------
+  Order copyWith({
+    int? id,
+    List<CartItem>? items,
+    double? total,
+    String? address,
+    String? shippingMethod,
+    String? paymentMethod,
+    String? status,
+    DateTime? createdAt,
+  }) {
+    return Order(
+      id: id ?? this.id,
+      items: items ?? this.items,
+      total: total ?? this.total,
+      address: address ?? this.address,
+      shippingMethod: shippingMethod ?? this.shippingMethod,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 }

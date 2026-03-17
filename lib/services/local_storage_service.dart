@@ -8,7 +8,6 @@ class LocalStorageService {
   static const String cartKey = 'cart';
   static const String orderKey = 'orders';
   static const String wishlistKey = 'wishlist';
-  static const String favoriteKey = 'favorite';
 
   // =================== CART ===================
 
@@ -100,35 +99,8 @@ class LocalStorageService {
     return list.any((p) => p.id == productId);
   }
 
-  // =================== FAVORITE ===================
-
-  static Future<List<Product>> getFavorite() async {
+  static Future<void> clearWishlist() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(favoriteKey) ?? [];
-
-    return jsonList
-        .map((e) => Product.fromMap(jsonDecode(e)))
-        .toList();
-  }
-
-  static Future<void> toggleFavorite(Product product) async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = await getFavorite();
-
-    final exists = list.any((p) => p.id == product.id);
-
-    if (exists) {
-      list.removeWhere((p) => p.id == product.id);
-    } else {
-      list.add(product);
-    }
-
-    final jsonList = list.map((e) => jsonEncode(e.toMap())).toList();
-    await prefs.setStringList(favoriteKey, jsonList);
-  }
-
-  static Future<bool> isInFavorite(int productId) async {
-    final list = await getFavorite();
-    return list.any((p) => p.id == productId);
+    await prefs.remove(wishlistKey);
   }
 }

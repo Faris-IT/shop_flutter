@@ -5,7 +5,6 @@ import 'product_detail_page.dart';
 import 'cart_page.dart';
 import 'order_page.dart';
 import 'category_page.dart';
-import 'favorite_page.dart';
 import 'wishlist_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -130,18 +129,9 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
 
-          // FAVORITE
-          IconButton(
-            icon: const Icon(Icons.favorite_border),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const FavoritePage()),
-              );
-            },
-          ),
+          const SizedBox(width: 8),
 
-          // WISHLIST
+          // WISHLIST (satu-satunya fitur simpan)
           IconButton(
             icon: const Icon(Icons.bookmark_border),
             onPressed: () {

@@ -16,19 +16,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   int quantity = 1;
 
   bool isWishlist = false;
-  bool isFavorite = false;
 
   @override
   void initState() {
     super.initState();
-    _loadFavoriteWishlistStatus();
+    _loadWishlistStatus();
   }
 
-  Future<void> _loadFavoriteWishlistStatus() async {
+  Future<void> _loadWishlistStatus() async {
     isWishlist =
         await LocalStorageService.isInWishlist(widget.product.id);
-    isFavorite =
-        await LocalStorageService.isInFavorite(widget.product.id);
     setState(() {});
   }
 
@@ -39,17 +36,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       appBar: AppBar(
         title: const Text('Detail Produk'),
         actions: [
-          IconButton(
-            icon: Icon(
-              isFavorite ? Icons.favorite : Icons.favorite_outline,
-              color: Colors.red,
-            ),
-            onPressed: () async {
-              await LocalStorageService.toggleFavorite(widget.product);
-              isFavorite = !isFavorite;
-              setState(() {});
-            },
-          ),
+          // WISHLIST
           IconButton(
             icon: Icon(
               isWishlist ? Icons.bookmark : Icons.bookmark_border,

@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import '../models/cart_item_model.dart';
 import '../models/order_model.dart';
+import '../models/voucher_model.dart';
 import '../services/local_storage_service.dart';
 
 class CheckoutPage extends StatefulWidget {
@@ -17,19 +21,65 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   String selectedShipping = 'Reguler';
   String selectedPayment = 'Transfer Bank';
-
   final TextEditingController addressController = TextEditingController();
+
+  List<Voucher> allVouchers = [];
+  List<Voucher> displayedVouchers = [];
+  Map<String, Voucher> selectedVouchers = {};
+
+  Timer? _voucherTimer;
+  final Random _random = Random();
 
   @override
   void initState() {
     super.initState();
     items = widget.selectedItems;
+
+    // Contoh: buat 20 voucher
+    allVouchers = List.generate(20, (index) => Voucher(
+      id: 'v${index+1}',
+      title: 'Voucher ${index+1}',
+      discount: (5 + _random.nextInt(26)).toDouble(), // 5%–30%
+      available: true,
+    ));
+
+    _refreshDisplayedVouchers();
+    _voucherTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _refreshDisplayedVouchers();
+    });
+  }
+
+  @override
+  void dispose() {
+    _voucherTimer?.cancel();
+    super.dispose();
+  }
+
+  void _refreshDisplayedVouchers() {
+    // pilih 3 voucher random yang tersedia
+    final availableVouchers = allVouchers.where((v) => v.available).toList();
+    availableVouchers.shuffle();
+    setState(() {
+      displayedVouchers = availableVouchers.take(3).toList();
+    });
   }
 
   double get totalPrice => items.fold(
         0,
         (sum, item) => sum + (item.product.price * item.quantity),
       );
+
+  double get totalDiscount {
+    double discount = 0;
+    for (var v in selectedVouchers.values) {
+      if (v.available) {
+        discount += totalPrice * (v.discount / 100);
+      }
+    }
+    return discount > totalPrice ? totalPrice : discount;
+  }
+
+  double get finalPrice => totalPrice - totalDiscount;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +104,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   _sectionTitle('Ringkasan Pesanan'),
                   _orderSummary(),
 
+                  _sectionTitle('Voucher Tersedia'),
+                  _voucherSection(),
+
                   const SizedBox(height: 100),
                 ],
               ),
@@ -62,7 +115,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= TITLE =================
   Widget _sectionTitle(String title) {
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
@@ -73,7 +125,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= ADDRESS =================
   Widget _addressSection() {
     return TextField(
       controller: addressController,
@@ -85,7 +136,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= SHIPPING =================
   Widget _shippingMethod() {
     return Column(
       children: [
@@ -109,7 +159,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= PAYMENT =================
   Widget _paymentMethod() {
     return Column(
       children: [
@@ -133,7 +182,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= SUMMARY =================
   Widget _orderSummary() {
     return Column(
       children: items.map((item) {
@@ -157,7 +205,27 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= PAY BUTTON =================
+  Widget _voucherSection() {
+    return Column(
+      children: displayedVouchers.map((v) {
+        return CheckboxListTile(
+          title: Text('${v.title} - ${v.discount.toStringAsFixed(0)}%'),
+          value: selectedVouchers.containsKey(v.id),
+          onChanged: v.available ? (bool? value) {
+            setState(() {
+              if (value == true) {
+                selectedVouchers[v.id] = v;
+              } else {
+                selectedVouchers.remove(v.id);
+              }
+            });
+          } : null,
+          subtitle: !v.available ? const Text('Sudah dipakai', style: TextStyle(color: Colors.red)) : null,
+        );
+      }).toList(),
+    );
+  }
+
   Widget _payButton() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -171,7 +239,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         children: [
           Expanded(
             child: Text(
-              'Total: Rp ${totalPrice.toStringAsFixed(0)}',
+              'Total: Rp ${finalPrice.toStringAsFixed(0)}',
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -187,7 +255,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ================= PAY =================
   void _payNow() async {
     if (addressController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -203,11 +270,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return;
     }
 
-    // 🔹 BUAT ORDER
+    // Tandai voucher sudah dipakai
+    for (var v in selectedVouchers.values) {
+      v.available = false;
+      await LocalStorageService.updateVoucher(v);
+    }
+
+    // Buat order
     final order = Order(
       id: DateTime.now().millisecondsSinceEpoch,
       items: items,
-      total: totalPrice,
+      total: finalPrice,
       address: addressController.text,
       shippingMethod: selectedShipping,
       paymentMethod: selectedPayment,
@@ -215,7 +288,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
       createdAt: DateTime.now(),
     );
 
-    // 🔹 SIMPAN ORDER
     await LocalStorageService.addOrder(order);
 
     if (!mounted) return;
@@ -224,7 +296,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
       const SnackBar(content: Text('Pembayaran berhasil')),
     );
 
-    // 🔹 KIRIM SIGNAL KE CART PAGE
     Navigator.pop(context, true);
   }
 }

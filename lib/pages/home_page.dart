@@ -24,11 +24,15 @@ class _HomePageState extends State<HomePage> {
   bool get isSearching => _searchController.text.trim().isNotEmpty;
 
   final List<String> categories = [
-    'Hardware',
-    'Peripheral',
-    'Networking',
-    'Software',
-    'Aksesoris & Consumables',
+    'Komponen Komputer',
+    'Aksesoris Komputer',
+    'Perangkat Output & Input',
+    'Jaringan & Internet',
+    'Penyimpanan & Media',
+    'Perlengkapan & Sparepart',
+    'Gaming & Streaming',
+    'Software & Digital',
+    'Tools & Perawatan',
   ];
 
   // ================= PRODUCT =================

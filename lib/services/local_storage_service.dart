@@ -3,11 +3,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item_model.dart';
 import '../models/order_model.dart';
 import '../models/product_model.dart';
+import '../models/voucher_model.dart';
 
 class LocalStorageService {
   static const String cartKey = 'cart';
   static const String orderKey = 'orders';
   static const String wishlistKey = 'wishlist';
+  static const String voucherKey = 'vouchers';
 
   // =================== CART ===================
 
@@ -26,14 +28,11 @@ class LocalStorageService {
         .toList();
   }
 
-  // 🔥 ADD / UPDATE CART (ANTI DUPLIKAT)
   static Future<void> addToCart(Product product, int quantity) async {
     final cart = await getCart();
-
     final index = cart.indexWhere((e) => e.product.id == product.id);
 
     if (index != -1) {
-      // jika sudah ada → update qty
       cart[index].quantity += quantity;
     } else {
       cart.add(CartItem(product: product, quantity: quantity));
@@ -44,7 +43,6 @@ class LocalStorageService {
 
   static Future<void> updateQuantity(int index, int quantity) async {
     final cart = await getCart();
-
     if (index >= 0 && index < cart.length) {
       cart[index].quantity = quantity;
       await saveCart(cart);
@@ -53,7 +51,6 @@ class LocalStorageService {
 
   static Future<void> removeItem(int index) async {
     final cart = await getCart();
-
     if (index >= 0 && index < cart.length) {
       cart.removeAt(index);
       await saveCart(cart);
@@ -105,15 +102,11 @@ class LocalStorageService {
     final prefs = await SharedPreferences.getInstance();
     final jsonList = prefs.getStringList(wishlistKey) ?? [];
 
-    return jsonList
-        .map((e) => Product.fromMap(jsonDecode(e)))
-        .toList();
+    return jsonList.map((e) => Product.fromMap(jsonDecode(e))).toList();
   }
 
-  // 🔥 TOGGLE (ADD / REMOVE)
   static Future<void> toggleWishlist(Product product) async {
     final list = await getWishlist();
-
     final index = list.indexWhere((p) => p.id == product.id);
 
     if (index != -1) {
@@ -139,5 +132,28 @@ class LocalStorageService {
   static Future<void> clearWishlist() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(wishlistKey);
+  }
+
+  // =================== VOUCHER ===================
+
+  static Future<void> saveVouchers(List<Voucher> vouchers) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = vouchers.map((v) => jsonEncode(v.toMap())).toList();
+    await prefs.setStringList(voucherKey, jsonList);
+  }
+
+  static Future<List<Voucher>> getVouchers() async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = prefs.getStringList(voucherKey) ?? [];
+    return jsonList.map((e) => Voucher.fromMap(jsonDecode(e))).toList();
+  }
+
+  static Future<void> updateVoucher(Voucher voucher) async {
+    final vouchers = await getVouchers();
+    final index = vouchers.indexWhere((v) => v.id == voucher.id);
+    if (index != -1) {
+      vouchers[index] = voucher;
+      await saveVouchers(vouchers);
+    }
   }
 }

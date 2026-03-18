@@ -16,11 +16,15 @@ class _CategoryPageState extends State<CategoryPage> {
   final TextEditingController _searchController = TextEditingController();
 
   final List<Map<String, dynamic>> categories = [
-    {'name': 'Hardware', 'icon': Icons.memory},
-    {'name': 'Peripheral', 'icon': Icons.mouse},
-    {'name': 'Networking', 'icon': Icons.router},
-    {'name': 'Software', 'icon': Icons.apps},
-    {'name': 'Aksesoris & Consumables', 'icon': Icons.build},
+    {'name': 'Komponen Komputer', 'icon': Icons.memory},
+    {'name': 'Aksesoris Komputer', 'icon': Icons.mouse},
+    {'name': 'Perangkat Output & Input', 'icon': Icons.desktop_windows},
+    {'name': 'Jaringan & Internet', 'icon': Icons.router},
+    {'name': 'Penyimpanan & Media', 'icon': Icons.sd_storage},
+    {'name': 'Perlengkapan & Sparepart', 'icon': Icons.build},
+    {'name': 'Gaming & Streaming', 'icon': Icons.videogame_asset},
+    {'name': 'Software & Digital', 'icon': Icons.apps},
+    {'name': 'Tools & Perawatan', 'icon': Icons.handyman},
   ];
 
   List<Map<String, dynamic>> filteredCategories = [];

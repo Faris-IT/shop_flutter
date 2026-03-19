@@ -3,13 +3,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item_model.dart';
 import '../models/order_model.dart';
 import '../models/product_model.dart';
-import '../models/voucher_model.dart';
 
 class LocalStorageService {
   static const String cartKey = 'cart';
   static const String orderKey = 'orders';
   static const String wishlistKey = 'wishlist';
-  static const String voucherKey = 'vouchers';
+  static const String voucherKey = 'voucher_status';
 
   // =================== CART ===================
 
@@ -134,26 +133,32 @@ class LocalStorageService {
     await prefs.remove(wishlistKey);
   }
 
-  // =================== VOUCHER ===================
+  // =================== VOUCHER (STATUS ONLY) ===================
 
-  static Future<void> saveVouchers(List<Voucher> vouchers) async {
+  /// Ambil semua status voucher (id : available)
+  static Future<Map<String, bool>> getVoucherStatus() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonList = vouchers.map((v) => jsonEncode(v.toMap())).toList();
-    await prefs.setStringList(voucherKey, jsonList);
+    final data = prefs.getString(voucherKey);
+
+    if (data == null) return {};
+
+    final decoded = jsonDecode(data);
+    return Map<String, bool>.from(decoded);
   }
 
-  static Future<List<Voucher>> getVouchers() async {
+  /// Tandai voucher sudah digunakan (available = false)
+  static Future<void> useVoucher(String id) async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(voucherKey) ?? [];
-    return jsonList.map((e) => Voucher.fromMap(jsonDecode(e))).toList();
+    final status = await getVoucherStatus();
+
+    status[id] = false;
+
+    await prefs.setString(voucherKey, jsonEncode(status));
   }
 
-  static Future<void> updateVoucher(Voucher voucher) async {
-    final vouchers = await getVouchers();
-    final index = vouchers.indexWhere((v) => v.id == voucher.id);
-    if (index != -1) {
-      vouchers[index] = voucher;
-      await saveVouchers(vouchers);
-    }
+  /// Reset semua voucher (opsional untuk testing)
+  static Future<void> resetVoucher() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(voucherKey);
   }
 }

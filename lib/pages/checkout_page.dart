@@ -6,6 +6,7 @@ import '../models/cart_item_model.dart';
 import '../models/order_model.dart';
 import '../models/voucher_model.dart';
 import '../services/local_storage_service.dart';
+import '../data/voucher_data.dart';
 
 class CheckoutPage extends StatefulWidget {
   final List<CartItem> selectedItems;
@@ -23,10 +24,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String selectedPayment = 'Transfer Bank';
   final TextEditingController addressController = TextEditingController();
 
-  static List<Voucher> allVouchersGlobal = [];
-  static List<Voucher> displayedVouchersGlobal = [];
-  static DateTime? lastRefreshTime;
-
   List<Voucher> displayedVouchers = [];
   Voucher? selectedVoucher;
 
@@ -35,7 +32,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   final Random _random = Random();
 
-  bool isLoading = true; // 🔥 FIX utama (biar tidak blank)
+  bool isLoading = true;
+
+  Map<String, bool> voucherStatus = {};
 
   @override
   void initState() {
@@ -48,37 +47,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   // ================= INIT =================
   Future<void> _initVoucher() async {
-    try {
-      allVouchersGlobal = await LocalStorageService.getVouchers();
+    voucherStatus = await LocalStorageService.getVoucherStatus();
+    _refreshVoucher();
 
-      if (allVouchersGlobal.isEmpty) {
-        allVouchersGlobal = List.generate(
-          20,
-          (index) => Voucher(
-            id: 'v${index + 1}',
-            title: 'Voucher ${index + 1}',
-            discount: (5 + _random.nextInt(26)).toDouble(),
-            minPurchase: 50000.0 + _random.nextInt(5) * 50000,
-            available: true,
-          ),
-        );
-
-        await LocalStorageService.saveVouchers(allVouchersGlobal);
-      }
-
-      if (lastRefreshTime == null ||
-          DateTime.now().difference(lastRefreshTime!).inSeconds >= 30) {
-        _refreshVoucher();
-      } else {
-        displayedVouchers = displayedVouchersGlobal;
-        remainingSeconds =
-            30 - DateTime.now().difference(lastRefreshTime!).inSeconds;
-      }
-    } catch (e) {
-      print('Error init voucher: $e');
-    }
-
-    // 🔥 penting supaya UI muncul
     if (mounted) {
       setState(() {
         isLoading = false;
@@ -87,21 +58,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   void _refreshVoucher() {
-    final available =
-        allVouchersGlobal.where((v) => v.available).toList();
+    final available = voucherList.map((v) {
+      return v.copyWith(
+        available: voucherStatus[v.id] ?? true,
+      );
+    }).where((v) => v.available).toList();
 
-    if (available.isEmpty) {
-      displayedVouchers = [];
-    } else {
-      available.shuffle();
-      displayedVouchersGlobal = available.take(3).toList();
-      displayedVouchers = displayedVouchersGlobal;
-    }
+    available.shuffle(_random);
 
-    lastRefreshTime = DateTime.now();
-    remainingSeconds = 30;
-
-    if (mounted) setState(() {});
+    setState(() {
+      displayedVouchers = available.take(3).toList();
+      remainingSeconds = 30;
+      selectedVoucher = null;
+    });
   }
 
   void _startTimer() {
@@ -150,8 +119,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
-
-      // 🔥 FIX: loading dulu
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : items.isEmpty
@@ -181,7 +148,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ],
                   ),
                 ),
-
       bottomSheet: isLoading ? null : _payButton(),
     );
   }
@@ -384,8 +350,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
 
     if (selectedVoucher != null) {
-      selectedVoucher!.available = false;
-      await LocalStorageService.updateVoucher(selectedVoucher!);
+      await LocalStorageService.useVoucher(selectedVoucher!.id);
     }
 
     final order = Order(

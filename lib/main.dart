@@ -15,14 +15,21 @@ void main() async {
 // -------------------- INIT VOUCHERS --------------------
 Future<void> initVouchers() async {
   final existing = await LocalStorageService.getVouchers();
+
   if (existing.isEmpty) {
     List<Voucher> list = List.generate(20, (index) {
+      double discount = ((index % 6) + 1) * 5; // 5% - 30%
+      double minPurchase = 50000 + (index % 5) * 50000; // 50rb - 250rb
+
       return Voucher(
         id: 'VOUCHER${index + 1}',
-        title: 'Diskon ${(index + 1) * 5}%', // Diskon 5%, 10%, dst
-        discount: ((index + 1) * 5).toDouble(),
+        title: 'Diskon ${discount.toInt()}%',
+        discount: discount,
+        minPurchase: minPurchase, // ✅ FIX ERROR
+        available: true,
       );
     });
+
     await LocalStorageService.saveVouchers(list);
   }
 }

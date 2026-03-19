@@ -23,95 +23,166 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String selectedPayment = 'Transfer Bank';
   final TextEditingController addressController = TextEditingController();
 
-  List<Voucher> allVouchers = [];
-  List<Voucher> displayedVouchers = [];
-  Map<String, Voucher> selectedVouchers = {};
+  static List<Voucher> allVouchersGlobal = [];
+  static List<Voucher> displayedVouchersGlobal = [];
+  static DateTime? lastRefreshTime;
 
-  Timer? _voucherTimer;
+  List<Voucher> displayedVouchers = [];
+  Voucher? selectedVoucher;
+
+  Timer? _timer;
+  int remainingSeconds = 30;
+
   final Random _random = Random();
+
+  bool isLoading = true; // 🔥 FIX utama (biar tidak blank)
 
   @override
   void initState() {
     super.initState();
     items = widget.selectedItems;
 
-    // Contoh: buat 20 voucher
-    allVouchers = List.generate(20, (index) => Voucher(
-      id: 'v${index+1}',
-      title: 'Voucher ${index+1}',
-      discount: (5 + _random.nextInt(26)).toDouble(), // 5%–30%
-      available: true,
-    ));
+    _initVoucher();
+    _startTimer();
+  }
 
-    _refreshDisplayedVouchers();
-    _voucherTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _refreshDisplayedVouchers();
+  // ================= INIT =================
+  Future<void> _initVoucher() async {
+    try {
+      allVouchersGlobal = await LocalStorageService.getVouchers();
+
+      if (allVouchersGlobal.isEmpty) {
+        allVouchersGlobal = List.generate(
+          20,
+          (index) => Voucher(
+            id: 'v${index + 1}',
+            title: 'Voucher ${index + 1}',
+            discount: (5 + _random.nextInt(26)).toDouble(),
+            minPurchase: 50000.0 + _random.nextInt(5) * 50000,
+            available: true,
+          ),
+        );
+
+        await LocalStorageService.saveVouchers(allVouchersGlobal);
+      }
+
+      if (lastRefreshTime == null ||
+          DateTime.now().difference(lastRefreshTime!).inSeconds >= 30) {
+        _refreshVoucher();
+      } else {
+        displayedVouchers = displayedVouchersGlobal;
+        remainingSeconds =
+            30 - DateTime.now().difference(lastRefreshTime!).inSeconds;
+      }
+    } catch (e) {
+      print('Error init voucher: $e');
+    }
+
+    // 🔥 penting supaya UI muncul
+    if (mounted) {
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  void _refreshVoucher() {
+    final available =
+        allVouchersGlobal.where((v) => v.available).toList();
+
+    if (available.isEmpty) {
+      displayedVouchers = [];
+    } else {
+      available.shuffle();
+      displayedVouchersGlobal = available.take(3).toList();
+      displayedVouchers = displayedVouchersGlobal;
+    }
+
+    lastRefreshTime = DateTime.now();
+    remainingSeconds = 30;
+
+    if (mounted) setState(() {});
+  }
+
+  void _startTimer() {
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+
+      if (remainingSeconds <= 0) {
+        _refreshVoucher();
+      } else {
+        setState(() {
+          remainingSeconds--;
+        });
+      }
     });
   }
 
   @override
   void dispose() {
-    _voucherTimer?.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
-  void _refreshDisplayedVouchers() {
-    // pilih 3 voucher random yang tersedia
-    final availableVouchers = allVouchers.where((v) => v.available).toList();
-    availableVouchers.shuffle();
-    setState(() {
-      displayedVouchers = availableVouchers.take(3).toList();
-    });
-  }
+  // ================= LOGIC =================
 
   double get totalPrice => items.fold(
         0,
         (sum, item) => sum + (item.product.price * item.quantity),
       );
 
+  bool _isVoucherValid(Voucher v) {
+    return totalPrice >= v.minPurchase && v.available;
+  }
+
   double get totalDiscount {
-    double discount = 0;
-    for (var v in selectedVouchers.values) {
-      if (v.available) {
-        discount += totalPrice * (v.discount / 100);
-      }
-    }
-    return discount > totalPrice ? totalPrice : discount;
+    if (selectedVoucher == null) return 0;
+    if (!_isVoucherValid(selectedVoucher!)) return 0;
+
+    return totalPrice * (selectedVoucher!.discount / 100);
   }
 
   double get finalPrice => totalPrice - totalDiscount;
+
+  // ================= UI =================
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
-      body: items.isEmpty
-          ? const Center(child: Text('Tidak ada produk dipilih'))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionTitle('Alamat Pengiriman'),
-                  _addressSection(),
 
-                  _sectionTitle('Metode Pengiriman'),
-                  _shippingMethod(),
+      // 🔥 FIX: loading dulu
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : items.isEmpty
+              ? const Center(child: Text('Tidak ada produk dipilih'))
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _sectionTitle('Alamat Pengiriman'),
+                      _addressSection(),
 
-                  _sectionTitle('Metode Pembayaran'),
-                  _paymentMethod(),
+                      _sectionTitle('Metode Pengiriman'),
+                      _shippingMethod(),
 
-                  _sectionTitle('Ringkasan Pesanan'),
-                  _orderSummary(),
+                      _sectionTitle('Metode Pembayaran'),
+                      _paymentMethod(),
 
-                  _sectionTitle('Voucher Tersedia'),
-                  _voucherSection(),
+                      _sectionTitle('Ringkasan Pesanan'),
+                      _orderSummary(),
 
-                  const SizedBox(height: 100),
-                ],
-              ),
-            ),
-      bottomSheet: _payButton(),
+                      _sectionTitle('Voucher'),
+                      _voucherHeader(),
+                      _voucherSection(),
+
+                      const SizedBox(height: 100),
+                    ],
+                  ),
+                ),
+
+      bottomSheet: isLoading ? null : _payButton(),
     );
   }
 
@@ -142,17 +213,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
         RadioListTile<String>(
           value: 'Reguler',
           groupValue: selectedShipping,
-          onChanged: (value) {
-            setState(() => selectedShipping = value!);
-          },
+          onChanged: (value) => setState(() => selectedShipping = value!),
           title: const Text('Reguler (3–5 hari)'),
         ),
         RadioListTile<String>(
           value: 'Express',
           groupValue: selectedShipping,
-          onChanged: (value) {
-            setState(() => selectedShipping = value!);
-          },
+          onChanged: (value) => setState(() => selectedShipping = value!),
           title: const Text('Express (1–2 hari)'),
         ),
       ],
@@ -165,18 +232,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
         RadioListTile<String>(
           value: 'Transfer Bank',
           groupValue: selectedPayment,
-          onChanged: (value) {
-            setState(() => selectedPayment = value!);
-          },
+          onChanged: (value) => setState(() => selectedPayment = value!),
           title: const Text('Transfer Bank'),
         ),
         RadioListTile<String>(
           value: 'COD',
           groupValue: selectedPayment,
-          onChanged: (value) {
-            setState(() => selectedPayment = value!);
-          },
-          title: const Text('COD (Bayar di Tempat)'),
+          onChanged: (value) => setState(() => selectedPayment = value!),
+          title: const Text('COD'),
         ),
       ],
     );
@@ -195,32 +258,95 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
           title: Text(item.product.name),
           subtitle: Text(
-            '${item.quantity} x Rp ${item.product.price.toStringAsFixed(0)}',
-          ),
+              '${item.quantity} x Rp ${item.product.price.toStringAsFixed(0)}'),
           trailing: Text(
-            'Rp ${(item.product.price * item.quantity).toStringAsFixed(0)}',
-          ),
+              'Rp ${(item.product.price * item.quantity).toStringAsFixed(0)}'),
         );
       }).toList(),
     );
   }
 
+  Widget _voucherHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text('Refresh dalam $remainingSeconds detik'),
+        TextButton(
+          onPressed: _refreshVoucher,
+          child: const Text('Refresh'),
+        ),
+      ],
+    );
+  }
+
   Widget _voucherSection() {
+    if (displayedVouchers.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Tidak ada voucher tersedia'),
+      );
+    }
+
     return Column(
       children: displayedVouchers.map((v) {
-        return CheckboxListTile(
-          title: Text('${v.title} - ${v.discount.toStringAsFixed(0)}%'),
-          value: selectedVouchers.containsKey(v.id),
-          onChanged: v.available ? (bool? value) {
-            setState(() {
-              if (value == true) {
-                selectedVouchers[v.id] = v;
-              } else {
-                selectedVouchers.remove(v.id);
-              }
-            });
-          } : null,
-          subtitle: !v.available ? const Text('Sudah dipakai', style: TextStyle(color: Colors.red)) : null,
+        final isValid = _isVoucherValid(v);
+        final isSelected = selectedVoucher?.id == v.id;
+
+        return GestureDetector(
+          onTap: isValid
+              ? () {
+                  setState(() {
+                    selectedVoucher = isSelected ? null : v;
+                  });
+                }
+              : null,
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isValid ? Colors.orange.shade50 : Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isSelected ? Colors.orange : Colors.grey,
+                width: 2,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${v.discount.toStringAsFixed(0)}%',
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(v.title,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold)),
+                      Text('Min belanja Rp ${v.minPurchase.toStringAsFixed(0)}'),
+                      if (!isValid)
+                        const Text(
+                          'Tidak memenuhi syarat',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                    ],
+                  ),
+                ),
+                if (isSelected)
+                  const Icon(Icons.check_circle, color: Colors.orange)
+              ],
+            ),
+          ),
         );
       }).toList(),
     );
@@ -229,21 +355,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget _payButton() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(color: Colors.grey.shade300, blurRadius: 4),
-        ],
-      ),
       child: Row(
         children: [
           Expanded(
             child: Text(
-              'Total: Rp ${finalPrice.toStringAsFixed(0)}',
+              'Rp ${finalPrice.toStringAsFixed(0)}',
               style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+                  fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),
           ElevatedButton(
@@ -255,6 +373,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ================= ACTION =================
+
   void _payNow() async {
     if (addressController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -263,28 +383,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return;
     }
 
-    if (items.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak ada produk dipilih')),
-      );
-      return;
+    if (selectedVoucher != null) {
+      selectedVoucher!.available = false;
+      await LocalStorageService.updateVoucher(selectedVoucher!);
     }
 
-    // Tandai voucher sudah dipakai
-    for (var v in selectedVouchers.values) {
-      v.available = false;
-      await LocalStorageService.updateVoucher(v);
-    }
-
-    // Buat order
     final order = Order(
       id: DateTime.now().millisecondsSinceEpoch,
       items: items,
+      totalPrice: totalPrice,
+      discount: totalDiscount,
       total: finalPrice,
       address: addressController.text,
       shippingMethod: selectedShipping,
       paymentMethod: selectedPayment,
       status: 'Diproses',
+      voucherTitle: selectedVoucher?.title,
+      voucherDiscount: selectedVoucher?.discount,
       createdAt: DateTime.now(),
     );
 

@@ -2,12 +2,14 @@ class Voucher {
   final String id;
   final String title;
   final double discount;
-  bool available; // <- ini wajib ditambahkan
+  final double minPurchase; // ✅ tambahan
+  bool available;
 
   Voucher({
     required this.id,
     required this.title,
     required this.discount,
+    required this.minPurchase, // ✅ wajib
     this.available = true,
   });
 
@@ -16,6 +18,7 @@ class Voucher {
       'id': id,
       'title': title,
       'discount': discount,
+      'minPurchase': minPurchase, // ✅ simpan
       'available': available,
     };
   }
@@ -24,7 +27,8 @@ class Voucher {
     return Voucher(
       id: map['id'],
       title: map['title'],
-      discount: map['discount'],
+      discount: (map['discount'] as num).toDouble(),
+      minPurchase: (map['minPurchase'] ?? 0).toDouble(), // ✅ aman untuk data lama
       available: map['available'] ?? true,
     );
   }

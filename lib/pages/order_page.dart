@@ -23,7 +23,7 @@ class _OrderPageState extends State<OrderPage> {
   Future<void> _loadOrders() async {
     orders = await LocalStorageService.getOrders();
     setState(() {});
-    _simulateStatuses(); // jalankan simulasi status otomatis
+    _simulateStatuses();
   }
 
   // --------------------- HAPUS ORDER ---------------------
@@ -33,13 +33,13 @@ class _OrderPageState extends State<OrderPage> {
     _loadOrders();
   }
 
-  // --------------------- HAPUS SEMUA ORDER ---------------------
+  // --------------------- HAPUS SEMUA ---------------------
   Future<void> _clearAllOrders() async {
     await LocalStorageService.clearOrders();
     _loadOrders();
   }
 
-  // --------------------- SIMULASI STATUS OTOMATIS ---------------------
+  // --------------------- SIMULASI STATUS ---------------------
   void _simulateStatuses() {
     for (var order in orders) {
       if (order.status == 'Diproses') {
@@ -49,7 +49,6 @@ class _OrderPageState extends State<OrderPage> {
   }
 
   void _simulateOrderStatus(Order order) {
-    // Setelah 10 detik, ubah ke Dikirim
     Future.delayed(const Duration(seconds: 10), () async {
       final idx = orders.indexWhere((o) => o.id == order.id);
       if (idx == -1) return;
@@ -58,7 +57,6 @@ class _OrderPageState extends State<OrderPage> {
       await LocalStorageService.saveOrders(orders);
       if (mounted) setState(() {});
 
-      // Setelah 10 detik lagi, ubah ke Selesai
       Future.delayed(const Duration(seconds: 10), () async {
         final idx2 = orders.indexWhere((o) => o.id == order.id);
         if (idx2 == -1) return;
@@ -84,6 +82,12 @@ class _OrderPageState extends State<OrderPage> {
       default:
         return Colors.grey;
     }
+  }
+
+  // --------------------- FORMAT TANGGAL ---------------------
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year} '
+        '${date.hour}:${date.minute.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -129,9 +133,12 @@ class _OrderPageState extends State<OrderPage> {
               itemCount: orders.length,
               itemBuilder: (context, index) {
                 final order = orders[index];
+
                 return Card(
                   margin:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   child: ExpansionTile(
                     title: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -146,11 +153,11 @@ class _OrderPageState extends State<OrderPage> {
                         ),
                       ],
                     ),
-                    subtitle: Text(
-                        'Tanggal: ${order.createdAt.day}/${order.createdAt.month}/${order.createdAt.year} ${order.createdAt.hour}:${order.createdAt.minute.toString().padLeft(2, '0')}'),
+                    subtitle: Text('Tanggal: ${_formatDate(order.createdAt)}'),
                     children: [
                       Column(
                         children: [
+                          // ================= ITEMS =================
                           ...order.items.map(
                             (item) => ListTile(
                               title: Text(item.product.name),
@@ -160,6 +167,10 @@ class _OrderPageState extends State<OrderPage> {
                                   'Rp ${(item.product.price * item.quantity).toStringAsFixed(0)}'),
                             ),
                           ),
+
+                          const Divider(),
+
+                          // ================= DETAIL =================
                           Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 8),
@@ -167,10 +178,48 @@ class _OrderPageState extends State<OrderPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('Alamat: ${order.address}'),
-                                Text('Metode Kirim: ${order.shippingMethod}'),
-                                Text('Metode Bayar: ${order.paymentMethod}'),
+                                Text('Pengiriman: ${order.shippingMethod}'),
+                                Text('Pembayaran: ${order.paymentMethod}'),
+
+                                const SizedBox(height: 8),
+
+                                // 🔥 Harga asli
+                                if (order.discount > 0)
+                                  Text(
+                                    'Rp ${order.totalPrice.toStringAsFixed(0)}',
+                                    style: const TextStyle(
+                                      decoration: TextDecoration.lineThrough,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+
+                                // 🔥 Diskon
+                                if (order.discount > 0)
+                                  Text(
+                                    '- Rp ${order.discount.toStringAsFixed(0)}',
+                                    style: const TextStyle(
+                                        color: Colors.red,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+
+                                // 🔥 Voucher
+                                if (order.voucherTitle != null)
+                                  Text(
+                                    'Voucher: ${order.voucherTitle} (${order.voucherDiscount?.toStringAsFixed(0)}%)',
+                                    style: const TextStyle(color: Colors.orange),
+                                  ),
+
+                                const SizedBox(height: 6),
+
+                                // 🔥 Total bayar
                                 Text(
-                                    'Total: Rp ${order.total.toStringAsFixed(0)}'),
+                                  'Total Bayar: Rp ${order.total.toStringAsFixed(0)}',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: IconButton(

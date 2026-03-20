@@ -10,7 +10,7 @@ final List<Product> productList = [
     stock: 12,
     rating: 4.5,
     category: 'Komponen Komputer',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/CPU.png'],
   ),
   Product(
     id: 2,
@@ -20,7 +20,7 @@ final List<Product> productList = [
     stock: 8,
     rating: 4.4,
     category: 'Komponen Komputer',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Motherboard.png'],
   ),
   Product(
     id: 3,
@@ -30,7 +30,7 @@ final List<Product> productList = [
     stock: 25,
     rating: 4.3,
     category: 'Komponen Komputer',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/RAM.jpg'],
   ),
 
   // Aksesoris Komputer
@@ -42,7 +42,7 @@ final List<Product> productList = [
     stock: 18,
     rating: 4.6,
     category: 'Aksesoris Komputer',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Keyboard.jpg'],
   ),
   Product(
     id: 5,
@@ -52,7 +52,7 @@ final List<Product> productList = [
     stock: 30,
     rating: 4.5,
     category: 'Aksesoris Komputer',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Mouse.jpg'],
   ),
   Product(
     id: 6,
@@ -62,7 +62,7 @@ final List<Product> productList = [
     stock: 20,
     rating: 4.4,
     category: 'Aksesoris Komputer',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Headset.jpg'],
   ),
 
   // Perangkat Output & Input
@@ -74,7 +74,7 @@ final List<Product> productList = [
     stock: 15,
     rating: 4.7,
     category: 'Perangkat Output & Input',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Monitor.jpg'],
   ),
   Product(
     id: 8,
@@ -84,7 +84,7 @@ final List<Product> productList = [
     stock: 10,
     rating: 4.3,
     category: 'Perangkat Output & Input',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Printer.jpg'],
   ),
   Product(
     id: 9,
@@ -94,7 +94,7 @@ final List<Product> productList = [
     stock: 25,
     rating: 4.4,
     category: 'Perangkat Output & Input',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Webcam.jpg'],
   ),
 
   // Jaringan & Internet
@@ -106,7 +106,7 @@ final List<Product> productList = [
     stock: 14,
     rating: 4.5,
     category: 'Jaringan & Internet',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Router.jpg'],
   ),
   Product(
     id: 11,
@@ -116,7 +116,7 @@ final List<Product> productList = [
     stock: 7,
     rating: 4.4,
     category: 'Jaringan & Internet',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Switch.jpg'],
   ),
   Product(
     id: 12,
@@ -126,7 +126,7 @@ final List<Product> productList = [
     stock: 50,
     rating: 4.6,
     category: 'Jaringan & Internet',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/LAN.jpg'],
   ),
 
   // Penyimpanan & Media
@@ -138,7 +138,7 @@ final List<Product> productList = [
     stock: 10,
     rating: 4.8,
     category: 'Penyimpanan & Media',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/SSD.png'],
   ),
   Product(
     id: 14,
@@ -148,7 +148,7 @@ final List<Product> productList = [
     stock: 40,
     rating: 4.5,
     category: 'Penyimpanan & Media',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Flashdisk.png'],
   ),
   Product(
     id: 15,
@@ -158,7 +158,7 @@ final List<Product> productList = [
     stock: 12,
     rating: 4.4,
     category: 'Penyimpanan & Media',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/HardDisk.jpg'],
   ),
 
   // Perlengkapan & Sparepart
@@ -170,7 +170,7 @@ final List<Product> productList = [
     stock: 20,
     rating: 4.5,
     category: 'Perlengkapan & Sparepart',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Charger.jpg'],
   ),
   Product(
     id: 17,
@@ -180,7 +180,7 @@ final List<Product> productList = [
     stock: 15,
     rating: 4.4,
     category: 'Perlengkapan & Sparepart',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/CasingPC.jpg'],
   ),
   Product(
     id: 18,
@@ -190,7 +190,7 @@ final List<Product> productList = [
     stock: 35,
     rating: 4.6,
     category: 'Perlengkapan & Sparepart',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/HDMI.jpg'],
   ),
 
   // Gaming & Streaming
@@ -202,7 +202,7 @@ final List<Product> productList = [
     stock: 10,
     rating: 4.7,
     category: 'Gaming & Streaming',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Controller.jpg'],
   ),
   Product(
     id: 20,
@@ -212,7 +212,7 @@ final List<Product> productList = [
     stock: 18,
     rating: 4.5,
     category: 'Gaming & Streaming',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Microphone.jpg'],
   ),
   Product(
     id: 21,
@@ -222,7 +222,7 @@ final List<Product> productList = [
     stock: 12,
     rating: 4.4,
     category: 'Gaming & Streaming',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/HeadsetGaming.jpg'],
   ),
 
   // Software & Digital
@@ -234,7 +234,7 @@ final List<Product> productList = [
     stock: 30,
     rating: 4.8,
     category: 'Software & Digital',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Windows11.jpg'],
   ),
   Product(
     id: 23,
@@ -244,7 +244,7 @@ final List<Product> productList = [
     stock: 25,
     rating: 4.7,
     category: 'Software & Digital',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Microsoft.jpg'],
   ),
   Product(
     id: 24,
@@ -254,7 +254,7 @@ final List<Product> productList = [
     stock: 20,
     rating: 4.5,
     category: 'Software & Digital',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Antivirus.png'],
   ),
 
   // Tools & Perawatan
@@ -266,7 +266,7 @@ final List<Product> productList = [
     stock: 40,
     rating: 4.6,
     category: 'Tools & Perawatan',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Obeng.png'],
   ),
   Product(
     id: 26,
@@ -276,7 +276,7 @@ final List<Product> productList = [
     stock: 25,
     rating: 4.5,
     category: 'Tools & Perawatan',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/Cleaning.jpg'],
   ),
   Product(
     id: 27,
@@ -286,6 +286,6 @@ final List<Product> productList = [
     stock: 30,
     rating: 4.4,
     category: 'Tools & Perawatan',
-    images: ['assets/images/cpu.jpg'],
+    images: ['assets/images/ThermalPaste.jpg'],
   ),
 ];

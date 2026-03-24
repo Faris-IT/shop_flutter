@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/product_model.dart';
 import '../models/cart_item_model.dart';
 import '../services/local_storage_service.dart';
+import 'checkout_page.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final Product product;
@@ -14,7 +15,6 @@ class ProductDetailPage extends StatefulWidget {
 
 class _ProductDetailPageState extends State<ProductDetailPage> {
   int quantity = 1;
-
   bool isWishlist = false;
 
   @override
@@ -36,7 +36,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       appBar: AppBar(
         title: const Text('Detail Produk'),
         actions: [
-          // WISHLIST
+          // ================= WISHLIST =================
           IconButton(
             icon: Icon(
               isWishlist ? Icons.bookmark : Icons.bookmark_border,
@@ -85,7 +85,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Nama Produk
           Text(
             widget.product.name,
             style: const TextStyle(
@@ -96,7 +95,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
           const SizedBox(height: 8),
 
-          // Harga
           Text(
             'Rp ${widget.product.price.toStringAsFixed(0)}',
             style: const TextStyle(
@@ -108,7 +106,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
           const SizedBox(height: 8),
 
-          // Rating
           Row(
             children: [
               const Icon(Icons.star, color: Colors.orange, size: 20),
@@ -121,7 +118,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
           const SizedBox(height: 8),
 
-          // Stok
           Text(
             'Stok: ${widget.product.stock}',
             style: const TextStyle(
@@ -130,9 +126,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             ),
           ),
 
+          // 🔥 BONUS: stok hampir habis
+          if (widget.product.stock <= 5)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'Stok hampir habis!',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+
           const Divider(height: 32),
 
-          // Deskripsi
           const Text(
             'Deskripsi Produk',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
@@ -149,7 +154,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
-  // ================= QUANTITY SELECTOR =================
+  // ================= QUANTITY =================
   Widget _buildQuantitySelector() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -160,23 +165,28 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           const SizedBox(width: 16),
+
           IconButton(
             onPressed: quantity > 1
                 ? () => setState(() => quantity--)
                 : null,
             icon: const Icon(Icons.remove),
           ),
+
           Text(
             quantity.toString(),
             style: const TextStyle(fontSize: 16),
           ),
+
           IconButton(
             onPressed: quantity < widget.product.stock
                 ? () => setState(() => quantity++)
                 : null,
             icon: const Icon(Icons.add),
           ),
+
           const SizedBox(width: 8),
+
           Text(
             'Stok: ${widget.product.stock}',
             style: const TextStyle(color: Colors.grey),
@@ -186,7 +196,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
-  // ================= BOTTOM BUTTON =================
+  // ================= BUTTON =================
   Widget _buildBottomButton(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -202,58 +212,94 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       ),
       child: Row(
         children: [
-          // TAMBAH KE KERANJANG
+          // ================= ADD TO CART =================
           Expanded(
             child: OutlinedButton(
-              onPressed: () async {
-                final cart = await LocalStorageService.getCart();
+              onPressed: widget.product.stock == 0
+                  ? null
+                  : () async {
+                      final cart =
+                          await LocalStorageService.getCart();
 
-                final index = cart.indexWhere(
-                  (item) => item.product.id == widget.product.id,
-                );
+                      final index = cart.indexWhere(
+                        (item) =>
+                            item.product.id == widget.product.id,
+                      );
 
-                if (index != -1) {
-                  final newQty = cart[index].quantity + quantity;
-                  cart[index].quantity = newQty <= widget.product.stock
-                      ? newQty
-                      : widget.product.stock;
-                } else {
-                  cart.add(
-                    CartItem(
-                      product: widget.product,
-                      quantity: quantity,
-                    ),
-                  );
-                }
+                      if (index != -1) {
+                        final newQty =
+                            cart[index].quantity + quantity;
+                        cart[index].quantity =
+                            newQty <= widget.product.stock
+                                ? newQty
+                                : widget.product.stock;
+                      } else {
+                        cart.add(
+                          CartItem(
+                            product: widget.product,
+                            quantity: quantity,
+                          ),
+                        );
+                      }
 
-                await LocalStorageService.saveCart(cart);
+                      await LocalStorageService.saveCart(cart);
 
-                if (!context.mounted) return;
+                      if (!context.mounted) return;
 
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content:
-                        Text('Produk berhasil ditambahkan ke keranjang'),
-                  ),
-                );
-              },
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'Produk berhasil ditambahkan ke keranjang'),
+                        ),
+                      );
+                    },
               child: const Text('Tambah ke Keranjang'),
             ),
           ),
 
           const SizedBox(width: 12),
 
-          // BELI SEKARANG
+          // ================= BUY NOW =================
           Expanded(
             child: ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Fitur beli sekarang belum dibuat'),
-                  ),
-                );
-              },
-              child: const Text('Beli Sekarang'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue,
+              ),
+              onPressed: widget.product.stock == 0
+                  ? null
+                  : () async {
+                      if (quantity > widget.product.stock) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content:
+                                  Text('Stok tidak mencukupi',)),
+                        );
+                        return;
+                      }
+
+                      final buyNowItem = CartItem(
+                        product: widget.product,
+                        quantity: quantity,
+                      );
+
+                      final result = await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CheckoutPage(
+                            selectedItems: [buyNowItem],
+                          ),
+                        ),
+                      );
+
+                      if (result == true && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content:
+                                  Text('Pembelian berhasil')),
+                        );
+                      }
+                    },
+              child: const Text('Beli Sekarang', style: TextStyle(color: Colors.white),),
             ),
           ),
         ],

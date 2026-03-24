@@ -84,7 +84,7 @@ final List<Product> productList = [
     stock: 10,
     rating: 4.3,
     category: 'Perangkat Output & Input',
-    images: ['assets/images/Printer.jpg'],
+    images: ['assets/images/Printer.jpeg'],
   ),
   Product(
     id: 9,

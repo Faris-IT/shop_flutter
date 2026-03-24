@@ -208,7 +208,13 @@ class _HomePageState extends State<HomePage> {
 
           IconButton(
             icon: const Icon(Icons.notifications_none),
-            onPressed: () {},
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const OrderPage()),
+              );
+              await _loadRecommendations();
+            },
           ),
 
           IconButton(

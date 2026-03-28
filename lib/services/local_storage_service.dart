@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item_model.dart';
 import '../models/order_model.dart';
 import '../models/product_model.dart';
+import '../models/review_model.dart';
 
 class LocalStorageService {
   static const String cartKey = 'cart';
@@ -133,9 +134,32 @@ class LocalStorageService {
     await prefs.remove(wishlistKey);
   }
 
-  // =================== VOUCHER (STATUS ONLY) ===================
+  // =================== REVIEW ===================
 
-  /// Ambil semua status voucher (id : available)
+  static String reviewKey(int productId) => 'reviews_$productId';
+
+  // simpan review per produk
+  static Future<void> saveReviews(
+      int productId, List<Review> reviews) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = reviews.map((r) => jsonEncode(r.toMap())).toList();
+    await prefs.setStringList(reviewKey(productId), jsonList);
+  }
+
+  // ambil review per produk
+  static Future<List<Review>> getReviews(int productId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = prefs.getStringList(reviewKey(productId));
+
+    if (jsonList == null) return [];
+
+    return jsonList
+        .map((jsonStr) => Review.fromMap(jsonDecode(jsonStr)))
+        .toList();
+  }
+
+  // =================== VOUCHER ===================
+
   static Future<Map<String, bool>> getVoucherStatus() async {
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString(voucherKey);
@@ -146,7 +170,6 @@ class LocalStorageService {
     return Map<String, bool>.from(decoded);
   }
 
-  /// Tandai voucher sudah digunakan (available = false)
   static Future<void> useVoucher(String id) async {
     final prefs = await SharedPreferences.getInstance();
     final status = await getVoucherStatus();
@@ -156,7 +179,6 @@ class LocalStorageService {
     await prefs.setString(voucherKey, jsonEncode(status));
   }
 
-  /// Reset semua voucher (opsional untuk testing)
   static Future<void> resetVoucher() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(voucherKey);

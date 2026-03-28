@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/product_model.dart';
 import '../models/cart_item_model.dart';
+import '../models/review_model.dart';
 import '../services/local_storage_service.dart';
 import 'checkout_page.dart';
 
@@ -17,16 +18,48 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   int quantity = 1;
   bool isWishlist = false;
 
+  final TextEditingController _reviewController = TextEditingController();
+  int userRating = 5;
+
+  List<Review> reviews = [];
+
   @override
   void initState() {
     super.initState();
     _loadWishlistStatus();
+    _loadReviews();
   }
 
+  // ================= LOAD WISHLIST =================
   Future<void> _loadWishlistStatus() async {
     isWishlist =
         await LocalStorageService.isInWishlist(widget.product.id);
     setState(() {});
+  }
+
+  // ================= LOAD REVIEW =================
+  Future<void> _loadReviews() async {
+    final storedReviews =
+        await LocalStorageService.getReviews(widget.product.id);
+
+    if (storedReviews.isEmpty) {
+      reviews = List.from(widget.product.reviews);
+      await LocalStorageService.saveReviews(
+          widget.product.id, reviews);
+    } else {
+      reviews = storedReviews;
+    }
+
+    setState(() {});
+  }
+
+  // ================= RATING =================
+  double get averageRating {
+    if (reviews.isEmpty) return 0;
+    return reviews
+            .map((r) => r.rating)
+            .reduce((a, b) => a + b) /
+        reviews.length;
   }
 
   @override
@@ -36,7 +69,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       appBar: AppBar(
         title: const Text('Detail Produk'),
         actions: [
-          // ================= WISHLIST =================
           IconButton(
             icon: Icon(
               isWishlist ? Icons.bookmark : Icons.bookmark_border,
@@ -61,7 +93,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
-  // ================= IMAGE SLIDER =================
+  // ================= IMAGE =================
   Widget _buildImageSlider() {
     return SizedBox(
       height: 260,
@@ -71,7 +103,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           return Image.asset(
             widget.product.images[index],
             fit: BoxFit.cover,
-            width: double.infinity,
           );
         },
       ),
@@ -85,111 +116,170 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            widget.product.name,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          Text(widget.product.name,
+              style: const TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.bold)),
 
           const SizedBox(height: 8),
 
           Text(
             'Rp ${widget.product.price.toStringAsFixed(0)}',
             style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.blue,
-            ),
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.blue),
           ),
 
           const SizedBox(height: 8),
 
           Row(
             children: [
-              const Icon(Icons.star, color: Colors.orange, size: 20),
+              const Icon(Icons.star, color: Colors.orange),
               const SizedBox(width: 4),
-              Text(widget.product.rating.toString()),
-              const SizedBox(width: 8),
-              const Text('(120 ulasan)'),
+              Text(averageRating.toStringAsFixed(1)),
+              const SizedBox(width: 6),
+              Text('(${reviews.length} ulasan)'),
             ],
           ),
 
           const SizedBox(height: 8),
 
-          Text(
-            'Stok: ${widget.product.stock}',
-            style: const TextStyle(
-              color: Colors.green,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          Text('Stok: ${widget.product.stock}',
+              style: const TextStyle(color: Colors.green)),
 
-          // 🔥 BONUS: stok hampir habis
           if (widget.product.stock <= 5)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                'Stok hampir habis!',
-                style: TextStyle(color: Colors.red),
-              ),
-            ),
+            const Text('Stok hampir habis!',
+                style: TextStyle(color: Colors.red)),
 
           const Divider(height: 32),
 
-          const Text(
-            'Deskripsi Produk',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
+          const Text('Deskripsi Produk',
+              style: TextStyle(fontWeight: FontWeight.bold)),
 
           const SizedBox(height: 8),
 
-          Text(
-            widget.product.description,
-            style: const TextStyle(height: 1.5, color: Colors.black87),
-          ),
+          Text(widget.product.description),
+
+          const Divider(height: 32),
+
+          _buildReviewSection(),
         ],
       ),
+    );
+  }
+
+  // ================= REVIEW =================
+  Widget _buildReviewSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Ulasan',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+
+        const SizedBox(height: 8),
+
+        // INPUT
+        Row(
+          children: [
+            DropdownButton<int>(
+              value: userRating,
+              items: List.generate(
+                5,
+                (i) => DropdownMenuItem(
+                  value: i + 1,
+                  child: Row(
+                    children: List.generate(
+                        i + 1,
+                        (_) => const Icon(Icons.star,
+                            size: 14, color: Colors.orange)),
+                  ),
+                ),
+              ),
+              onChanged: (val) {
+                if (val != null) setState(() => userRating = val);
+              },
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _reviewController,
+                decoration: const InputDecoration(
+                  hintText: 'Tulis ulasan...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: () async {
+                if (_reviewController.text.isEmpty) return;
+
+                final newReview = Review(
+                  username: 'Kamu',
+                  rating: userRating,
+                  comment: _reviewController.text,
+                );
+
+                setState(() {
+                  reviews.insert(0, newReview);
+                });
+
+                await LocalStorageService.saveReviews(
+                    widget.product.id, reviews);
+
+                _reviewController.clear();
+              },
+              child: const Text('Kirim'),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 12),
+
+        // LIST REVIEW
+        ...reviews.map(
+          (r) => Card(
+            child: ListTile(
+              title: Text(r.username),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: List.generate(
+                        r.rating,
+                        (_) => const Icon(Icons.star,
+                            size: 14, color: Colors.orange)),
+                  ),
+                  Text(r.comment),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   // ================= QUANTITY =================
   Widget _buildQuantitySelector() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const Text(
-            'Jumlah',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
+          const Text('Jumlah'),
           const SizedBox(width: 16),
-
           IconButton(
             onPressed: quantity > 1
                 ? () => setState(() => quantity--)
                 : null,
             icon: const Icon(Icons.remove),
           ),
-
-          Text(
-            quantity.toString(),
-            style: const TextStyle(fontSize: 16),
-          ),
-
+          Text(quantity.toString()),
           IconButton(
             onPressed: quantity < widget.product.stock
                 ? () => setState(() => quantity++)
                 : null,
             icon: const Icon(Icons.add),
-          ),
-
-          const SizedBox(width: 8),
-
-          Text(
-            'Stok: ${widget.product.stock}',
-            style: const TextStyle(color: Colors.grey),
           ),
         ],
       ),
@@ -200,106 +290,52 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   Widget _buildBottomButton(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.shade300,
-            blurRadius: 4,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
       child: Row(
         children: [
-          // ================= ADD TO CART =================
           Expanded(
             child: OutlinedButton(
-              onPressed: widget.product.stock == 0
-                  ? null
-                  : () async {
-                      final cart =
-                          await LocalStorageService.getCart();
+              onPressed: () async {
+                final cart =
+                    await LocalStorageService.getCart();
 
-                      final index = cart.indexWhere(
-                        (item) =>
-                            item.product.id == widget.product.id,
-                      );
+                final index = cart.indexWhere(
+                    (item) => item.product.id == widget.product.id);
 
-                      if (index != -1) {
-                        final newQty =
-                            cart[index].quantity + quantity;
-                        cart[index].quantity =
-                            newQty <= widget.product.stock
-                                ? newQty
-                                : widget.product.stock;
-                      } else {
-                        cart.add(
-                          CartItem(
-                            product: widget.product,
-                            quantity: quantity,
-                          ),
-                        );
-                      }
+                if (index != -1) {
+                  cart[index].quantity += quantity;
+                } else {
+                  cart.add(CartItem(
+                      product: widget.product,
+                      quantity: quantity));
+                }
 
-                      await LocalStorageService.saveCart(cart);
+                await LocalStorageService.saveCart(cart);
 
-                      if (!context.mounted) return;
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                              'Produk berhasil ditambahkan ke keranjang'),
-                        ),
-                      );
-                    },
-              child: const Text('Tambah ke Keranjang'),
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Masuk keranjang')),
+                );
+              },
+              child: const Text('Keranjang'),
             ),
           ),
-
-          const SizedBox(width: 12),
-
-          // ================= BUY NOW =================
+          const SizedBox(width: 10),
           Expanded(
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-              ),
-              onPressed: widget.product.stock == 0
-                  ? null
-                  : () async {
-                      if (quantity > widget.product.stock) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content:
-                                  Text('Stok tidak mencukupi',)),
-                        );
-                        return;
-                      }
+              onPressed: () async {
+                final item = CartItem(
+                  product: widget.product,
+                  quantity: quantity,
+                );
 
-                      final buyNowItem = CartItem(
-                        product: widget.product,
-                        quantity: quantity,
-                      );
-
-                      final result = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => CheckoutPage(
-                            selectedItems: [buyNowItem],
-                          ),
-                        ),
-                      );
-
-                      if (result == true && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content:
-                                  Text('Pembelian berhasil')),
-                        );
-                      }
-                    },
-              child: const Text('Beli Sekarang', style: TextStyle(color: Colors.white),),
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        CheckoutPage(selectedItems: [item]),
+                  ),
+                );
+              },
+              child: const Text('Beli Sekarang'),
             ),
           ),
         ],

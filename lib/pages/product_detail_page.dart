@@ -23,21 +23,50 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   List<Review> reviews = [];
 
+  bool hasPurchased = false;
+  Review? userReview;
+
   @override
   void initState() {
     super.initState();
-    _loadWishlistStatus();
-    _loadReviews();
+    _initData();
   }
 
-  // ================= LOAD WISHLIST =================
+  Future<void> _initData() async {
+    await _loadWishlistStatus();
+    await _loadReviews();
+    await _checkPurchase();
+    await _loadUserReview();
+  }
+
+  // ================= WISHLIST =================
   Future<void> _loadWishlistStatus() async {
     isWishlist =
         await LocalStorageService.isInWishlist(widget.product.id);
     setState(() {});
   }
 
-  // ================= LOAD REVIEW =================
+  // ================= PURCHASE CHECK =================
+  Future<void> _checkPurchase() async {
+    hasPurchased =
+        await LocalStorageService.hasPurchased(widget.product.id);
+    setState(() {});
+  }
+
+  // ================= USER REVIEW =================
+  Future<void> _loadUserReview() async {
+    userReview =
+        await LocalStorageService.getUserReview(widget.product.id);
+
+    if (userReview != null) {
+      userRating = userReview!.rating;
+      _reviewController.text = userReview!.comment;
+    }
+
+    setState(() {});
+  }
+
+  // ================= LOAD REVIEWS =================
   Future<void> _loadReviews() async {
     final storedReviews =
         await LocalStorageService.getReviews(widget.product.id);
@@ -178,69 +207,91 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
         const SizedBox(height: 8),
 
-        // INPUT
-        Row(
-          children: [
-            DropdownButton<int>(
-              value: userRating,
-              items: List.generate(
-                5,
-                (i) => DropdownMenuItem(
-                  value: i + 1,
-                  child: Row(
-                    children: List.generate(
-                        i + 1,
-                        (_) => const Icon(Icons.star,
-                            size: 14, color: Colors.orange)),
+        // ================= VALIDASI =================
+        if (!hasPurchased)
+          const Text(
+            'Beli produk ini dulu untuk memberi ulasan',
+            style: TextStyle(color: Colors.grey),
+          )
+        else
+          Column(
+            children: [
+              Row(
+                children: [
+                  DropdownButton<int>(
+                    value: userRating,
+                    items: List.generate(
+                      5,
+                      (i) => DropdownMenuItem(
+                        value: i + 1,
+                        child: Row(
+                          children: List.generate(
+                              i + 1,
+                              (_) => const Icon(Icons.star,
+                                  size: 14, color: Colors.orange)),
+                        ),
+                      ),
+                    ),
+                    onChanged: (val) {
+                      if (val != null)
+                        setState(() => userRating = val);
+                    },
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _reviewController,
+                      decoration: const InputDecoration(
+                        hintText: 'Tulis ulasan...',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () async {
+                      if (_reviewController.text.isEmpty) return;
+
+                      final newReview = Review(
+                        username: 'Kamu',
+                        rating: userRating,
+                        comment: _reviewController.text,
+                      );
+
+                      await LocalStorageService.addOrUpdateReview(
+                          widget.product.id, newReview);
+
+                      await _loadReviews();
+                      await _loadUserReview();
+
+                      _reviewController.clear();
+                    },
+                    child: Text(userReview != null ? 'Edit' : 'Kirim'),
+                  ),
+                ],
               ),
-              onChanged: (val) {
-                if (val != null) setState(() => userRating = val);
-              },
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _reviewController,
-                decoration: const InputDecoration(
-                  hintText: 'Tulis ulasan...',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () async {
-                if (_reviewController.text.isEmpty) return;
-
-                final newReview = Review(
-                  username: 'Kamu',
-                  rating: userRating,
-                  comment: _reviewController.text,
-                );
-
-                setState(() {
-                  reviews.insert(0, newReview);
-                });
-
-                await LocalStorageService.saveReviews(
-                    widget.product.id, reviews);
-
-                _reviewController.clear();
-              },
-              child: const Text('Kirim'),
-            ),
-          ],
-        ),
+            ],
+          ),
 
         const SizedBox(height: 12),
 
-        // LIST REVIEW
+        // ================= LIST REVIEW =================
         ...reviews.map(
           (r) => Card(
             child: ListTile(
-              title: Text(r.username),
+              title: Row(
+                children: [
+                  Text(r.username),
+                  if (r.username == 'Kamu')
+                    const Padding(
+                      padding: EdgeInsets.only(left: 6),
+                      child: Text(
+                        '(Anda)',
+                        style: TextStyle(color: Colors.blue, fontSize: 12),
+                      ),
+                    ),
+                ],
+              ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

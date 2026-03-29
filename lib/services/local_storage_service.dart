@@ -138,7 +138,7 @@ class LocalStorageService {
 
   static String reviewKey(int productId) => 'reviews_$productId';
 
-  // simpan review per produk
+  // simpan semua review
   static Future<void> saveReviews(
       int productId, List<Review> reviews) async {
     final prefs = await SharedPreferences.getInstance();
@@ -146,7 +146,7 @@ class LocalStorageService {
     await prefs.setStringList(reviewKey(productId), jsonList);
   }
 
-  // ambil review per produk
+  // ambil semua review
   static Future<List<Review>> getReviews(int productId) async {
     final prefs = await SharedPreferences.getInstance();
     final jsonList = prefs.getStringList(reviewKey(productId));
@@ -156,6 +156,52 @@ class LocalStorageService {
     return jsonList
         .map((jsonStr) => Review.fromMap(jsonDecode(jsonStr)))
         .toList();
+  }
+
+  // =================== REVIEW LOGIC ===================
+
+  // cek apakah user sudah pernah beli produk ini
+  static Future<bool> hasPurchased(int productId) async {
+    final orders = await getOrders();
+
+    for (var order in orders) {
+      for (var item in order.items) {
+        if (item.product.id == productId) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // cek apakah user sudah review
+  static Future<Review?> getUserReview(int productId) async {
+    final reviews = await getReviews(productId);
+
+    try {
+      return reviews.firstWhere((r) => r.username == 'Kamu');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // tambah atau edit review
+  static Future<void> addOrUpdateReview(
+      int productId, Review newReview) async {
+    final reviews = await getReviews(productId);
+
+    final index =
+        reviews.indexWhere((r) => r.username == 'Kamu');
+
+    if (index != -1) {
+      // EDIT
+      reviews[index] = newReview;
+    } else {
+      // TAMBAH
+      reviews.insert(0, newReview);
+    }
+
+    await saveReviews(productId, reviews);
   }
 
   // =================== VOUCHER ===================

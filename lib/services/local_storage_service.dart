@@ -10,6 +10,7 @@ class LocalStorageService {
   static const String orderKey = 'orders';
   static const String wishlistKey = 'wishlist';
   static const String voucherKey = 'voucher_status';
+  static const String pointKey = 'points'; // ✅ TAMBAHAN
 
   // =================== CART ===================
 
@@ -138,7 +139,6 @@ class LocalStorageService {
 
   static String reviewKey(int productId) => 'reviews_$productId';
 
-  // simpan semua review
   static Future<void> saveReviews(
       int productId, List<Review> reviews) async {
     final prefs = await SharedPreferences.getInstance();
@@ -146,7 +146,6 @@ class LocalStorageService {
     await prefs.setStringList(reviewKey(productId), jsonList);
   }
 
-  // ambil semua review
   static Future<List<Review>> getReviews(int productId) async {
     final prefs = await SharedPreferences.getInstance();
     final jsonList = prefs.getStringList(reviewKey(productId));
@@ -160,7 +159,6 @@ class LocalStorageService {
 
   // =================== REVIEW LOGIC ===================
 
-  // cek apakah user sudah pernah beli produk ini
   static Future<bool> hasPurchased(int productId) async {
     final orders = await getOrders();
 
@@ -174,7 +172,6 @@ class LocalStorageService {
     return false;
   }
 
-  // cek apakah user sudah review
   static Future<Review?> getUserReview(int productId) async {
     final reviews = await getReviews(productId);
 
@@ -185,7 +182,6 @@ class LocalStorageService {
     }
   }
 
-  // tambah atau edit review
   static Future<void> addOrUpdateReview(
       int productId, Review newReview) async {
     final reviews = await getReviews(productId);
@@ -194,10 +190,8 @@ class LocalStorageService {
         reviews.indexWhere((r) => r.username == 'Kamu');
 
     if (index != -1) {
-      // EDIT
       reviews[index] = newReview;
     } else {
-      // TAMBAH
       reviews.insert(0, newReview);
     }
 
@@ -228,5 +222,32 @@ class LocalStorageService {
   static Future<void> resetVoucher() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(voucherKey);
+  }
+
+  // =================== FARIS POINT ===================
+
+  // Ambil poin
+  static Future<int> getPoints() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(pointKey) ?? 1000; // default awal
+  }
+
+  // Set poin
+  static Future<void> setPoints(int points) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(pointKey, points);
+  }
+
+  // Tambah poin
+  static Future<void> addPoints(int amount) async {
+    final current = await getPoints();
+    await setPoints(current + amount);
+  }
+
+  // Kurangi poin
+  static Future<void> subtractPoints(int amount) async {
+    final current = await getPoints();
+    final newPoints = (current - amount).clamp(0, current);
+    await setPoints(newPoints);
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+
 import '../models/cart_item_model.dart';
 import '../models/order_model.dart';
 import '../models/voucher_model.dart';
@@ -36,19 +37,24 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Map<String, bool> voucherStatus = {};
 
+  bool payWithPoints = false; // ✅ Tambahan
+
+  int userPoints = 0; // ✅ poin user
+
   @override
   void initState() {
     super.initState();
     items = widget.selectedItems;
 
-    _initVoucher();
+    _initCheckout();
     _startTimer();
   }
 
-  // ================= INIT =================
-  Future<void> _initVoucher() async {
+  Future<void> _initCheckout() async {
     voucherStatus = await LocalStorageService.getVoucherStatus();
     _refreshVoucher();
+
+    userPoints = await LocalStorageService.getPoints(); // Ambil poin user
 
     if (mounted) {
       setState(() {
@@ -95,10 +101,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   // ================= LOGIC =================
 
-  double get totalPrice => items.fold(
-        0,
-        (sum, item) => sum + (item.product.price * item.quantity),
-      );
+  double get totalPrice =>
+      items.fold(0, (sum, item) => sum + (item.product.price * item.quantity));
 
   bool _isVoucherValid(Voucher v) {
     return totalPrice >= v.minPurchase && v.available;
@@ -111,7 +115,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return totalPrice * (selectedVoucher!.discount / 100);
   }
 
-  double get finalPrice => totalPrice - totalDiscount;
+  double get finalPrice {
+    double price = totalPrice - totalDiscount;
+    if (payWithPoints) {
+      // Jika bayar pakai poin
+      price -= userPoints.toDouble();
+      if (price < 0) price = 0;
+    }
+    return price;
+  }
 
   // ================= UI =================
 
@@ -143,6 +155,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       _sectionTitle('Voucher'),
                       _voucherHeader(),
                       _voucherSection(),
+
+                      _sectionTitle('Bayar dengan Faris Poin'),
+                      _pointSection(),
 
                       const SizedBox(height: 100),
                     ],
@@ -223,10 +238,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
             fit: BoxFit.cover,
           ),
           title: Text(item.product.name),
-          subtitle: Text(
-              '${item.quantity} x Rp ${item.product.price.toStringAsFixed(0)}'),
-          trailing: Text(
-              'Rp ${(item.product.price * item.quantity).toStringAsFixed(0)}'),
+          subtitle:
+              Text('${item.quantity} x Rp ${item.product.price.toStringAsFixed(0)}'),
+          trailing:
+              Text('Rp ${(item.product.price * item.quantity).toStringAsFixed(0)}'),
         );
       }).toList(),
     );
@@ -297,8 +312,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(v.title,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold)),
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
                       Text('Min belanja Rp ${v.minPurchase.toStringAsFixed(0)}'),
                       if (!isValid)
                         const Text(
@@ -308,13 +322,24 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ],
                   ),
                 ),
-                if (isSelected)
-                  const Icon(Icons.check_circle, color: Colors.orange)
+                if (isSelected) const Icon(Icons.check_circle, color: Colors.orange)
               ],
             ),
           ),
         );
       }).toList(),
+    );
+  }
+
+  Widget _pointSection() {
+    return CheckboxListTile(
+      value: payWithPoints,
+      onChanged: (value) {
+        setState(() {
+          payWithPoints = value!;
+        });
+      },
+      title: Text('Gunakan Faris Poin (Saldo: $userPoints)'),
     );
   }
 
@@ -326,8 +351,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           Expanded(
             child: Text(
               'Rp ${finalPrice.toStringAsFixed(0)}',
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),
           ElevatedButton(
@@ -349,8 +373,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return;
     }
 
+    // ✅ Gunakan voucher jika ada
     if (selectedVoucher != null) {
       await LocalStorageService.useVoucher(selectedVoucher!.id);
+    }
+
+    // ✅ Kurangi poin jika bayar dengan poin
+    if (payWithPoints) {
+      await LocalStorageService.subtractPoints(userPoints);
     }
 
     final order = Order(
@@ -365,6 +395,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       status: 'Diproses',
       voucherTitle: selectedVoucher?.title,
       voucherDiscount: selectedVoucher?.discount,
+      usedPoints: payWithPoints ? userPoints : 0, // ✅ catat poin
       createdAt: DateTime.now(),
     );
 

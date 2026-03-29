@@ -15,6 +15,7 @@ class Order {
 
   final String? voucherTitle; // 🔥 nama voucher (optional)
   final double? voucherDiscount; // 🔥 persen voucher (optional)
+  final int usedPoints; // 🔥 jumlah Faris Poin yang dipakai
 
   final DateTime createdAt;
 
@@ -31,6 +32,7 @@ class Order {
     required this.createdAt,
     this.voucherTitle,
     this.voucherDiscount,
+    this.usedPoints = 0, // default 0 jika tidak pakai poin
   });
 
   // --------------------- TO MAP ---------------------
@@ -50,6 +52,7 @@ class Order {
 
       'voucherTitle': voucherTitle,
       'voucherDiscount': voucherDiscount,
+      'usedPoints': usedPoints,
 
       'createdAt': createdAt.toIso8601String(),
     };
@@ -77,6 +80,7 @@ class Order {
       voucherDiscount: map['voucherDiscount'] != null
           ? (map['voucherDiscount']).toDouble()
           : null,
+      usedPoints: map['usedPoints'] ?? 0,
 
       createdAt: DateTime.parse(map['createdAt']),
     );
@@ -95,6 +99,7 @@ class Order {
     String? status,
     String? voucherTitle,
     double? voucherDiscount,
+    int? usedPoints,
     DateTime? createdAt,
   }) {
     return Order(
@@ -109,6 +114,7 @@ class Order {
       status: status ?? this.status,
       voucherTitle: voucherTitle ?? this.voucherTitle,
       voucherDiscount: voucherDiscount ?? this.voucherDiscount,
+      usedPoints: usedPoints ?? this.usedPoints,
       createdAt: createdAt ?? this.createdAt,
     );
   }

@@ -7,6 +7,7 @@ import 'cart_page.dart';
 import 'order_page.dart';
 import 'category_page.dart';
 import 'wishlist_page.dart';
+import 'poin_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -175,7 +176,7 @@ class _HomePageState extends State<HomePage> {
       const CategoryPage(),
       const CartPage(),
       const OrderPage(),
-      const Placeholder(),
+      const PoinPage(),
     ];
 
     return Scaffold(
@@ -519,7 +520,7 @@ class _HomePageState extends State<HomePage> {
             icon: Icon(Icons.receipt_long),
             label: 'Pesanan'),
         BottomNavigationBarItem(
-            icon: Icon(Icons.person), label: 'Akun'),
+            icon: Icon(Icons.stars), label: 'Poin'),
       ],
     );
   }

@@ -23,6 +23,8 @@ class _HomePageState extends State<HomePage> {
 
   bool get isSearching => _searchController.text.trim().isNotEmpty;
 
+  String selectedFilter = 'default';
+
   final List<String> categories = [
     'Komponen Komputer',
     'Aksesoris Komputer',
@@ -35,23 +37,22 @@ class _HomePageState extends State<HomePage> {
     'Tools & Perawatan',
   ];
 
-  // ================= PRODUCT =================
   final List<Product> displayedProducts = [];
   List<Product> filteredProducts = [];
   int currentProductIndex = 0;
 
-  // ================= RECOMMENDATION =================
   List<Product> recommendedProducts = [];
 
   @override
   void initState() {
     super.initState();
+
     _loadMoreProducts();
     _loadRecommendations();
 
     _searchController.addListener(() async {
       _filterProducts();
-      await _loadRecommendations(); // 🔥 update realtime
+      await _loadRecommendations();
     });
 
     _scrollController.addListener(() {
@@ -72,26 +73,43 @@ class _HomePageState extends State<HomePage> {
     _filterProducts();
   }
 
+  // ================= SEARCH + FILTER =================
   void _filterProducts() {
-    final query = _searchController.text.toLowerCase();
+    final query = _searchController.text.toLowerCase().trim();
 
-    filteredProducts = query.isEmpty
-        ? List.from(displayedProducts)
-        : displayedProducts
-            .where((p) => p.name.toLowerCase().contains(query))
-            .toList();
+    List<Product> results;
+
+    // 🔥 FIX: search dari semua produk
+    if (query.isEmpty) {
+      results = List.from(displayedProducts);
+      selectedFilter = 'default'; // reset filter otomatis
+    } else {
+      results = productList
+          .where((p) => p.name.toLowerCase().contains(query))
+          .toList();
+    }
+
+    // 🔥 FILTER
+    if (selectedFilter == 'murah') {
+      results.sort((a, b) => a.price.compareTo(b.price));
+    } else if (selectedFilter == 'mahal') {
+      results.sort((a, b) => b.price.compareTo(a.price));
+    } else if (selectedFilter == 'rating') {
+      results.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+
+    filteredProducts = results;
 
     setState(() {});
   }
 
-  // ================= SMART RECOMMENDATION (UPDATED) =================
+  // ================= SMART RECOMMENDATION =================
   Future<List<Product>> getSmartRecommendations() async {
     final cart = await LocalStorageService.getCart();
     final wishlist = await LocalStorageService.getWishlist();
 
     List<Product> result = [];
 
-    // 🔥 PRIORITAS 1: CART (TERAKHIR)
     if (cart.isNotEmpty) {
       final lastProduct = cart.last.product;
 
@@ -100,10 +118,7 @@ class _HomePageState extends State<HomePage> {
               p.category == lastProduct.category &&
               p.id != lastProduct.id)
           .toList();
-    }
-
-    // 🔥 PRIORITAS 2: WISHLIST (TERAKHIR)
-    else if (wishlist.isNotEmpty) {
+    } else if (wishlist.isNotEmpty) {
       final lastProduct = wishlist.last;
 
       result = productList
@@ -111,16 +126,11 @@ class _HomePageState extends State<HomePage> {
               p.category == lastProduct.category &&
               p.id != lastProduct.id)
           .toList();
-    }
-
-    // 🔥 FALLBACK RANDOM
-    else {
+    } else {
       result = List<Product>.from(productList);
     }
 
-    // 🔥 BIAR SELALU BERUBAH
     result.shuffle();
-
     return result.take(6).toList();
   }
 
@@ -128,12 +138,11 @@ class _HomePageState extends State<HomePage> {
     final data = await getSmartRecommendations();
 
     setState(() {
-      recommendedProducts = []; // 🔥 clear lama
-      recommendedProducts = data; // 🔥 isi baru
+      recommendedProducts = data;
     });
   }
 
-  // ================= HOME CONTENT =================
+  // ================= HOME =================
   Widget _homeContent() {
     return SafeArea(
       child: SingleChildScrollView(
@@ -143,11 +152,16 @@ class _HomePageState extends State<HomePage> {
           children: [
             _buildHeader(),
 
-            if (!isSearching) _buildBanner(),
-            if (!isSearching) _buildCategory(),
-            if (!isSearching) _buildRecommendation(),
+            if (isSearching) _buildFilter(),
 
-            _buildAllProduct(),
+            if (isSearching)
+              _buildAllProduct()
+            else ...[
+              _buildBanner(),
+              _buildCategory(),
+              _buildRecommendation(),
+              _buildAllProduct(),
+            ],
           ],
         ),
       ),
@@ -183,6 +197,22 @@ class _HomePageState extends State<HomePage> {
               decoration: InputDecoration(
                 hintText: 'Cari produk...',
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: isSearching
+                    ? IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          _searchController.clear();
+
+                          selectedFilter = 'default';
+                          filteredProducts =
+                              List.from(displayedProducts);
+
+                          FocusScope.of(context).unfocus();
+
+                          setState(() {});
+                        },
+                      )
+                    : null,
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -192,9 +222,9 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-
           const SizedBox(width: 8),
 
+          // Wishlist
           IconButton(
             icon: const Icon(Icons.bookmark_border),
             onPressed: () async {
@@ -206,6 +236,7 @@ class _HomePageState extends State<HomePage> {
             },
           ),
 
+          // Orders
           IconButton(
             icon: const Icon(Icons.notifications_none),
             onPressed: () async {
@@ -217,6 +248,7 @@ class _HomePageState extends State<HomePage> {
             },
           ),
 
+          // Cart
           IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
             onPressed: () async {
@@ -232,10 +264,54 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  // ================= FILTER =================
+  Widget _buildFilter() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          _filterChip('Default', 'default'),
+          const SizedBox(width: 8),
+          _filterChip('Murah', 'murah'),
+          const SizedBox(width: 8),
+          _filterChip('Mahal', 'mahal'),
+          const SizedBox(width: 8),
+          _filterChip('Rating', 'rating'),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, String value) {
+    final isSelected = selectedFilter == value;
+
+    return GestureDetector(
+      onTap: () {
+        selectedFilter = value;
+        _filterProducts();
+      },
+      child: Container(
+        padding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.blue : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.blue),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.blue,
+          ),
+        ),
+      ),
+    );
+  }
+
   // ================= BANNER =================
   Widget _buildBanner() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.all(16),
       child: Container(
         height: 150,
         decoration: BoxDecoration(
@@ -243,16 +319,6 @@ class _HomePageState extends State<HomePage> {
           image: const DecorationImage(
             image: AssetImage('assets/images/banner_promo.jpg'),
             fit: BoxFit.cover,
-          ),
-        ),
-        padding: const EdgeInsets.all(12),
-        alignment: Alignment.bottomLeft,
-        child: const Text(
-          'Promo Diskon • Flash Sale • Produk Unggulan',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
           ),
         ),
       ),
@@ -267,7 +333,8 @@ class _HomePageState extends State<HomePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Kategori',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              style:
+                  TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           SizedBox(
             height: 40,
@@ -323,7 +390,8 @@ class _HomePageState extends State<HomePage> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: recommendedProducts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate:
+                const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
@@ -342,12 +410,7 @@ class _HomePageState extends State<HomePage> {
     if (filteredProducts.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(32),
-        child: Center(
-          child: Text(
-            'Produk tidak ditemukan',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ),
+        child: Center(child: Text('Produk tidak ditemukan')),
       );
     }
 
@@ -356,16 +419,23 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 🔥 JUDUL DIKEMBALIKAN
           Text(
             isSearching ? 'Hasil Pencarian' : 'All Product',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
+
           const SizedBox(height: 12),
+
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: filteredProducts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate:
+                const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
@@ -386,7 +456,8 @@ class _HomePageState extends State<HomePage> {
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => ProductDetailPage(product: product),
+            builder: (_) =>
+                ProductDetailPage(product: product),
           ),
         );
         await _loadRecommendations();
@@ -407,13 +478,12 @@ class _HomePageState extends State<HomePage> {
             Padding(
               padding: const EdgeInsets.all(8),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    product.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text(product.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
                   Text(
                     'Rp ${product.price.toStringAsFixed(0)}',
@@ -434,16 +504,22 @@ class _HomePageState extends State<HomePage> {
   Widget _buildBottomNav() {
     return BottomNavigationBar(
       currentIndex: _currentIndex,
-      onTap: (index) => setState(() => _currentIndex = index),
+      onTap: (index) =>
+          setState(() => _currentIndex = index),
       type: BottomNavigationBarType.fixed,
       items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-        BottomNavigationBarItem(icon: Icon(Icons.category), label: 'Kategori'),
         BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_cart), label: 'Keranjang'),
+            icon: Icon(Icons.home), label: 'Home'),
         BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long), label: 'Pesanan'),
-        BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Akun'),
+            icon: Icon(Icons.category), label: 'Kategori'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_cart),
+            label: 'Keranjang'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.receipt_long),
+            label: 'Pesanan'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.person), label: 'Akun'),
       ],
     );
   }

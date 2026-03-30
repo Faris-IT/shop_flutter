@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../services/local_storage_service.dart';
 import 'spin_wheel_game.dart';
 import 'snake_game.dart';
+import 'quiz_game.dart';
+import 'tictactoe_game.dart'; // ✅ TAMBAHAN
 
 class PoinPage extends StatefulWidget {
   const PoinPage({super.key});
@@ -26,7 +28,7 @@ class _PoinPageState extends State<PoinPage> {
     });
   }
 
-  // fallback kalau mau kasih poin manual
+  // fallback manual poin
   Future<void> _addPoints(int value) async {
     int current = await LocalStorageService.getPoints();
     await LocalStorageService.setPoints(current + value);
@@ -59,7 +61,7 @@ class _PoinPageState extends State<PoinPage> {
     );
   }
 
-  // ================= SALDO POIN =================
+  // ================= SALDO =================
   Widget _buildPointCard() {
     return Container(
       margin: const EdgeInsets.all(16),
@@ -110,45 +112,68 @@ class _PoinPageState extends State<PoinPage> {
           ),
           const SizedBox(height: 12),
 
-          // ================= SPIN WHEEL =================
+          // ================= SPIN =================
           _gameCard(
             title: 'Spin Wheel',
+            subtitle: 'Putar & dapat poin random',
             icon: Icons.casino,
             color: Colors.blue,
             onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SpinWheelGame()),
-              ).then((_) => _loadPoints()); // refresh poin
+              ).then((_) => _loadPoints());
             },
           ),
 
-          // ================= SNAKE GAME =================
+          // ================= SNAKE =================
           _gameCard(
             title: 'Snake Game',
+            subtitle: 'Kumpulkan score jadi poin',
             icon: Icons.sports_esports,
             color: Colors.green,
             onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SnakeGamePage()),
-              ).then((_) => _loadPoints()); // refresh poin
+              ).then((_) => _loadPoints());
             },
           ),
 
-          // ================= TEBak ANGKA (sementara) =================
+          // ================= QUIZ =================
           _gameCard(
-            title: 'Tebak Angka',
-            icon: Icons.extension,
+            title: 'Flutter Quiz',
+            subtitle: 'Jawab soal & dapat poin',
+            icon: Icons.quiz,
             color: Colors.orange,
-            onTap: () => _addPoints(30),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const QuizGamePage()),
+              ).then((_) => _loadPoints());
+            },
           ),
 
-          // ================= TAP CEPAT (sementara) =================
+          // ================= TIC TAC TOE =================
+          _gameCard(
+            title: 'Tic Tac Toe',
+            subtitle: 'Menang dapat 50 poin!',
+            icon: Icons.grid_3x3,
+            color: Colors.purple,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TicTacToePage()),
+              ).then((_) => _loadPoints());
+            },
+          ),
+
+          // ================= DUMMY =================
           _gameCard(
             title: 'Tap Cepat',
+            subtitle: 'Coming Soon...',
             icon: Icons.touch_app,
-            color: Colors.purple,
+            color: Colors.grey,
             onTap: () => _addPoints(20),
           ),
         ],
@@ -156,9 +181,10 @@ class _PoinPageState extends State<PoinPage> {
     );
   }
 
-  // ================= CARD GAME =================
+  // ================= CARD =================
   Widget _gameCard({
     required String title,
+    required String subtitle,
     required IconData icon,
     required Color color,
     VoidCallback? onTap,
@@ -170,7 +196,7 @@ class _PoinPageState extends State<PoinPage> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.05),
@@ -181,19 +207,35 @@ class _PoinPageState extends State<PoinPage> {
         child: Row(
           children: [
             CircleAvatar(
+              radius: 24,
               backgroundColor: color.withOpacity(0.1),
-              child: Icon(icon, color: color),
+              child: Icon(icon, color: color, size: 26),
             ),
             const SizedBox(width: 12),
+
             Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                ],
               ),
             ),
+
             const Icon(Icons.arrow_forward_ios, size: 16),
           ],
         ),

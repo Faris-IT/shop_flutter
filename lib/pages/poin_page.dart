@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/local_storage_service.dart';
-import 'spin_wheel_game.dart'; // pastikan file ini ada
+import 'spin_wheel_game.dart';
+import 'snake_game.dart';
 
 class PoinPage extends StatefulWidget {
   const PoinPage({super.key});
@@ -25,9 +26,12 @@ class _PoinPageState extends State<PoinPage> {
     });
   }
 
+  // fallback kalau mau kasih poin manual
   Future<void> _addPoints(int value) async {
-    await LocalStorageService.addPoints(value);
+    int current = await LocalStorageService.getPoints();
+    await LocalStorageService.setPoints(current + value);
     _loadPoints();
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Kamu mendapat $value Faris Poin!')),
     );
@@ -40,12 +44,16 @@ class _PoinPageState extends State<PoinPage> {
       appBar: AppBar(
         title: const Text('Faris Poin'),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildPointCard(),
-            _buildMenuGame(),
-          ],
+      body: RefreshIndicator(
+        onRefresh: _loadPoints,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              _buildPointCard(),
+              _buildMenuGame(),
+            ],
+          ),
         ),
       ),
     );
@@ -76,14 +84,14 @@ class _PoinPageState extends State<PoinPage> {
               Text(
                 '$userPoints',
                 style: const TextStyle(
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
               ),
             ],
           ),
-          const Icon(Icons.stars, color: Colors.white, size: 40),
+          const Icon(Icons.stars, color: Colors.white, size: 42),
         ],
       ),
     );
@@ -101,7 +109,8 @@ class _PoinPageState extends State<PoinPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          // Game 1: Spin Wheel
+
+          // ================= SPIN WHEEL =================
           _gameCard(
             title: 'Spin Wheel',
             icon: Icons.casino,
@@ -110,17 +119,32 @@ class _PoinPageState extends State<PoinPage> {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SpinWheelGame()),
-              ).then((_) => _loadPoints()); // refresh poin setelah keluar
+              ).then((_) => _loadPoints()); // refresh poin
             },
           ),
-          // Game 2: Tebak Angka (sementara beri poin langsung)
+
+          // ================= SNAKE GAME =================
+          _gameCard(
+            title: 'Snake Game',
+            icon: Icons.sports_esports,
+            color: Colors.green,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SnakeGamePage()),
+              ).then((_) => _loadPoints()); // refresh poin
+            },
+          ),
+
+          // ================= TEBak ANGKA (sementara) =================
           _gameCard(
             title: 'Tebak Angka',
             icon: Icons.extension,
-            color: Colors.green,
+            color: Colors.orange,
             onTap: () => _addPoints(30),
           ),
-          // Game 3: Tap Cepat (sementara beri poin langsung)
+
+          // ================= TAP CEPAT (sementara) =================
           _gameCard(
             title: 'Tap Cepat',
             icon: Icons.touch_app,
@@ -164,7 +188,10 @@ class _PoinPageState extends State<PoinPage> {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
               ),
             ),
             const Icon(Icons.arrow_forward_ios, size: 16),

@@ -12,7 +12,9 @@ class SpinWheelGame extends StatefulWidget {
 class _SpinWheelGameState extends State<SpinWheelGame>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late double _currentAngle;
+  late Animation<double> _animation;
+  double _currentAngle = 0.0;
+  double _targetAngle = 0.0;
   final Random _random = Random();
   bool _isSpinning = false;
   int _selectedIndex = -1;
@@ -34,16 +36,24 @@ class _SpinWheelGameState extends State<SpinWheelGame>
     
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 4),
+      duration: const Duration(milliseconds: 2500),
     );
     
-    _controller.addListener(() {
-      setState(() {});
+    _animation = Tween<double>(begin: 0, end: 0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    
+    _animation.addListener(() {
+      setState(() {
+        _currentAngle = _animation.value;
+      });
     });
     
     _controller.addStatusListener((status) async {
       if (status == AnimationStatus.completed) {
-        _controller.reset();
         await _handleSpinComplete();
       }
     });
@@ -52,9 +62,28 @@ class _SpinWheelGameState extends State<SpinWheelGame>
   Future<void> _handleSpinComplete() async {
     // Hitung hadiah berdasarkan sudut akhir
     final segmentAngle = 2 * pi / _segments.length;
-    final normalizedAngle = _currentAngle % (2 * pi);
-    final index = ((normalizedAngle + segmentAngle / 2) % (2 * pi) / segmentAngle).floor();
-    _selectedIndex = index % _segments.length;
+    
+    // Pointer berada di Bawah (angle pi/2) menunjuk ke atas
+    // Tapi karena roda yang berputar, kita hitung segmen yang berada di posisi pointer
+    final pointerAngle = pi / 2; // Pointer pointing to the right? Wait, let's fix this
+    
+    // Normalisasi sudut roda
+    final normalizedWheelAngle = _targetAngle % (2 * pi);
+    
+    // Hitung sudut relatif pointer terhadap segmen
+    // Pointer berada di posisi 270 derajat (3/4 pi) atau -pi/2 tergantung orientasi
+    // Mari kita gunakan pointer di bawah (sudut pi/2)
+    final pointerPosition = pi / 2; // 90 derajat (posisi bawah)
+    
+    // Sudut yang menunjuk ke pointer dari pusat roda
+    // Karena roda berputar, kita perlu menghitung segmen mana yang berada di posisi pointer
+    final angleAtPointer = (pointerPosition - normalizedWheelAngle) % (2 * pi);
+    
+    // Cari segmen berdasarkan sudut
+    int index = (angleAtPointer / segmentAngle).floor();
+    index = index % _segments.length;
+    
+    _selectedIndex = index;
     final reward = _segments[_selectedIndex].reward;
     
     // Tambahkan poin ke user
@@ -174,22 +203,25 @@ class _SpinWheelGameState extends State<SpinWheelGame>
     // Tentukan putaran acak (5-15 putaran)
     final spins = _random.nextInt(11) + 5; // 5-15 putaran
     final extraAngle = _random.nextDouble() * 2 * pi;
-    final endAngle = spins * 2 * pi + extraAngle;
+    final totalRotation = spins * 2 * pi + extraAngle;
     
-    // Animasi berhenti perlahan
-    _controller.duration = const Duration(seconds: 3);
-    final tween = Tween<double>(
+    // Hitung target angle akhir
+    _targetAngle = _currentAngle + totalRotation;
+    
+    // Set animasi dari current angle ke target angle
+    _animation = Tween<double>(
       begin: _currentAngle,
-      end: _currentAngle + endAngle,
+      end: _targetAngle,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutCubic,
+      ),
     );
     
-    _controller.animateTo(
-      1.0,
-      duration: const Duration(milliseconds: 2500),
-      curve: Curves.easeOutCubic,
-    );
-    
-    _currentAngle += endAngle;
+    // Reset animasi dan mulai
+    _controller.reset();
+    _controller.forward();
   }
   
   @override
@@ -279,15 +311,14 @@ class _SpinWheelGameState extends State<SpinWheelGame>
                     ),
                   ),
                   
-                  // Pointer/Indicator
+                  // Pointer/Indicator di Bawah
                   Positioned(
-                    top: -10,
+                    bottom: -15,
                     child: Container(
-                      width: 0,
-                      height: 0,
-                      child: CustomPaint(
+                      width: 30,
+                      height: 40,
+                      child: const CustomPaint(
                         painter: PointerPainter(),
-                        size: const Size(30, 40),
                       ),
                     ),
                   ),
@@ -312,13 +343,15 @@ class _SpinWheelGameState extends State<SpinWheelGame>
             ),
             child: Column(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
                   children: _segments.map((segment) {
                     return Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                        horizontal: 12,
+                        vertical: 6,
                       ),
                       decoration: BoxDecoration(
                         color: segment.color.withOpacity(0.3),
@@ -333,7 +366,7 @@ class _SpinWheelGameState extends State<SpinWheelGame>
                         style: TextStyle(
                           color: segment.color,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 14,
                         ),
                       ),
                     );
@@ -402,13 +435,12 @@ class WheelPainter extends CustomPainter {
     
     for (int i = 0; i < segments.length; i++) {
       final startAngle = i * segmentAngle;
-      final endAngle = startAngle + segmentAngle;
       
       // Pilih warna (highlight jika terpilih)
       final isSelected = i == selectedIndex;
       final paint = Paint()
         ..color = isSelected 
-            ? segments[i].color.withOpacity(0.8)
+            ? segments[i].color.withOpacity(0.9)
             : segments[i].color
         ..style = PaintingStyle.fill;
       
@@ -424,7 +456,7 @@ class WheelPainter extends CustomPainter {
       // Gambar garis pemisah
       final linePaint = Paint()
         ..color = Colors.white
-        ..strokeWidth = 2
+        ..strokeWidth = 2.5
         ..style = PaintingStyle.stroke;
       
       canvas.drawLine(
@@ -439,10 +471,17 @@ class WheelPainter extends CustomPainter {
       // Gambar teks hadiah
       final textSpan = TextSpan(
         text: segments[i].label,
-        style: TextStyle(
+        style: const TextStyle(
           color: Colors.white,
-          fontSize: 18,
+          fontSize: 20,
           fontWeight: FontWeight.bold,
+          shadows: [
+            Shadow(
+              color: Colors.black26,
+              blurRadius: 2,
+              offset: Offset(1, 1),
+            ),
+          ],
         ),
       );
       
@@ -454,25 +493,37 @@ class WheelPainter extends CustomPainter {
       textPainter.layout();
       
       final textAngle = startAngle + segmentAngle / 2;
-      final textRadius = radius * 0.65;
+      final textRadius = radius * 0.7;
       final textOffset = Offset(
         center.dx + textRadius * cos(textAngle),
         center.dy + textRadius * sin(textAngle),
       );
       
+      canvas.save();
+      canvas.translate(textOffset.dx, textOffset.dy);
+      canvas.rotate(textAngle + pi / 2);
       textPainter.paint(
         canvas,
-        textOffset - Offset(textPainter.width / 2, textPainter.height / 2),
+        Offset(-textPainter.width / 2, -textPainter.height / 2),
       );
+      canvas.restore();
     }
     
     // Gambar lingkaran luar
     final borderPaint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 3
+      ..strokeWidth = 4
       ..style = PaintingStyle.stroke;
     
     canvas.drawCircle(center, radius, borderPaint);
+    
+    // Gambar lingkaran dalam
+    final innerPaint = Paint()
+      ..color = Colors.white.withOpacity(0.3)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    
+    canvas.drawCircle(center, radius * 0.2, innerPaint);
   }
   
   @override
@@ -481,8 +532,10 @@ class WheelPainter extends CustomPainter {
   }
 }
 
-// Custom Painter untuk Pointer
+// Custom Painter untuk Pointer (menghadap ke atas/menunjuk ke roda)
 class PointerPainter extends CustomPainter {
+  const PointerPainter();
+  
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
@@ -490,9 +543,10 @@ class PointerPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     
     final path = Path();
-    path.moveTo(size.width / 2, 0);
-    path.lineTo(0, size.height);
-    path.lineTo(size.width, size.height);
+    // Membuat segitiga yang menghadap ke atas (menunjuk ke roda)
+    path.moveTo(size.width / 2, size.height); // titik bawah tengah
+    path.lineTo(0, 0); // titik kiri atas
+    path.lineTo(size.width, 0); // titik kanan atas
     path.close();
     
     canvas.drawPath(path, paint);
@@ -500,10 +554,21 @@ class PointerPainter extends CustomPainter {
     // Gambar border
     final borderPaint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 1
+      ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
     
     canvas.drawPath(path, borderPaint);
+    
+    // Tambahkan lingkaran kecil di ujung pointer
+    final circlePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    
+    canvas.drawCircle(
+      Offset(size.width / 2, size.height * 0.3),
+      3,
+      circlePaint,
+    );
   }
   
   @override

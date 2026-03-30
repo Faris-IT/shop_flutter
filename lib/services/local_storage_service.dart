@@ -10,7 +10,9 @@ class LocalStorageService {
   static const String orderKey = 'orders';
   static const String wishlistKey = 'wishlist';
   static const String voucherKey = 'voucher_status';
-  static const String pointKey = 'points'; // ✅ TAMBAHAN
+  static const String pointKey = 'points';
+  static const String snakeHighScoreKey = 'snake_high_score'; // ✅ HIGH SCORE SNAKE
+  static const String wheelHighScoreKey = 'wheel_high_score'; // ✅ HIGH SCORE WHEEL (opsional)
 
   // =================== CART ===================
 
@@ -229,7 +231,7 @@ class LocalStorageService {
   // Ambil poin
   static Future<int> getPoints() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(pointKey) ?? 1000; // default awal
+    return prefs.getInt(pointKey) ?? 1000; // default awal 1000 poin
   }
 
   // Set poin
@@ -249,5 +251,55 @@ class LocalStorageService {
     final current = await getPoints();
     final newPoints = (current - amount).clamp(0, current);
     await setPoints(newPoints);
+  }
+
+  // =================== SNAKE GAME HIGH SCORE ===================
+
+  /// Mendapatkan high score game ular
+  static Future<int> getSnakeHighScore() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(snakeHighScoreKey) ?? 0;
+  }
+
+  /// Menyimpan high score game ular
+  static Future<void> setSnakeHighScore(int score) async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentHighScore = await getSnakeHighScore();
+    
+    // Hanya simpan jika score baru lebih besar
+    if (score > currentHighScore) {
+      await prefs.setInt(snakeHighScoreKey, score);
+    }
+  }
+
+  /// Reset high score game ular (opsional, untuk testing)
+  static Future<void> resetSnakeHighScore() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(snakeHighScoreKey);
+  }
+
+  // =================== SPIN WHEEL HIGH SCORE (Opsional) ===================
+
+  /// Mendapatkan high score spin wheel
+  static Future<int> getWheelHighScore() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(wheelHighScoreKey) ?? 0;
+  }
+
+  /// Menyimpan high score spin wheel
+  static Future<void> setWheelHighScore(int score) async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentHighScore = await getWheelHighScore();
+    
+    // Hanya simpan jika score baru lebih besar
+    if (score > currentHighScore) {
+      await prefs.setInt(wheelHighScoreKey, score);
+    }
+  }
+
+  /// Reset high score spin wheel (opsional, untuk testing)
+  static Future<void> resetWheelHighScore() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(wheelHighScoreKey);
   }
 }

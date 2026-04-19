@@ -8,6 +8,7 @@ import 'order_page.dart';
 import 'category_page.dart';
 import 'wishlist_page.dart';
 import 'poin_page.dart';
+import 'account_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -18,6 +19,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
+  int userPoints = 0;
 
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
@@ -50,6 +52,7 @@ class _HomePageState extends State<HomePage> {
 
     _loadMoreProducts();
     _loadRecommendations();
+    _loadPoints();
 
     _searchController.addListener(() async {
       _filterProducts();
@@ -61,6 +64,14 @@ class _HomePageState extends State<HomePage> {
           _scrollController.position.maxScrollExtent - 200) {
         _loadMoreProducts();
       }
+    });
+  }
+
+  // ================= LOAD FARIS POIN =================
+  Future<void> _loadPoints() async {
+    final points = await LocalStorageService.getPoints();
+    setState(() {
+      userPoints = points;
     });
   }
 
@@ -159,6 +170,7 @@ class _HomePageState extends State<HomePage> {
               _buildAllProduct()
             else ...[
               _buildBanner(),
+              _buildPointCard(),
               _buildCategory(),
               _buildRecommendation(),
               _buildAllProduct(),
@@ -176,7 +188,7 @@ class _HomePageState extends State<HomePage> {
       const CategoryPage(),
       const CartPage(),
       const OrderPage(),
-      const PoinPage(),
+      const AccountPage(),
     ];
 
     return Scaffold(
@@ -321,6 +333,60 @@ class _HomePageState extends State<HomePage> {
             image: AssetImage('assets/images/banner_promo.jpg'),
             fit: BoxFit.cover,
           ),
+        ),
+      ),
+    );
+  }
+
+  // ================= CART FARIS POIN =================
+  Widget _buildPointCard() {
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PoinPage()),
+        );
+
+        // reload poin setelah balik dari game
+        _loadPoints();
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Colors.orange, Colors.deepOrange],
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.stars, color: Colors.white, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Faris Poin',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '$userPoints Poin',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios, color: Colors.white),
+          ],
         ),
       ),
     );
@@ -520,7 +586,7 @@ class _HomePageState extends State<HomePage> {
             icon: Icon(Icons.receipt_long),
             label: 'Pesanan'),
         BottomNavigationBarItem(
-            icon: Icon(Icons.stars), label: 'Poin'),
+            icon: Icon(Icons.person), label: 'Akun'),
       ],
     );
   }

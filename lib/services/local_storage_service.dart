@@ -19,6 +19,51 @@ class LocalStorageService {
 
   static String _key(String base, String userId) => '${base}_$userId';
 
+  // Keys untuk user data
+  static const String currentUserIdKey = 'current_user_id';
+  static const String usernameKey = 'username';
+
+  // =================== USER MANAGEMENT ===================
+  
+  /// Simpan user yang sedang login
+  static Future<void> setCurrentUser(String userId, String username) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(currentUserIdKey, userId);
+    await prefs.setString(usernameKey, username);
+  }
+
+  /// Hapus user yang sedang login (logout)
+  static Future<void> clearCurrentUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(currentUserIdKey);
+    await prefs.remove(usernameKey);
+  }
+
+  /// Cek apakah user sudah login
+  static Future<bool> isLoggedIn() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString(currentUserIdKey);
+    return userId != null && userId != 'guest';
+  }
+
+  /// Ambil username user yang login
+  static Future<String> getUsername() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(usernameKey) ?? 'Guest';
+  }
+
+  /// Set username (digunakan saat update profile)
+  static Future<void> setUsername(String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(usernameKey, name);
+  }
+
+  /// Ambil userId user yang login
+  static Future<String> getCurrentUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(currentUserIdKey) ?? 'guest';
+  }
+
   // =================== CART ===================
 
   static Future<void> saveCart(List<CartItem> items) async {

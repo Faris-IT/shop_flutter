@@ -10,6 +10,29 @@ class LocalStorageService {
   static const String snakeHighScoreKey = 'snake_high_score';
   static const String wheelHighScoreKey = 'wheel_high_score';
 
+  // =================== ALAMAT UTAMA ===================
+  static const String mainAddressKey = 'main_address';
+
+  static Future<void> setMainAddress(Map<String, dynamic> data) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(mainAddressKey, jsonEncode(data));
+  }
+
+  static Future<Map<String, dynamic>> getMainAddress() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString(mainAddressKey);
+
+    if (data == null) {
+      return {
+        "address": "Belum diatur",
+        "lat": 0.0,
+        "lng": 0.0,
+      };
+    }
+
+    return Map<String, dynamic>.from(jsonDecode(data));
+  }
+
   // =================== USER HELPER ===================
 
   static Future<String> _getUserId() async {

@@ -8,7 +8,7 @@ import '../models/order_model.dart';
 import '../models/voucher_model.dart';
 import '../services/local_storage_service.dart';
 import '../data/voucher_data.dart';
-import 'map_picker_page.dart'; // ✅ Import map picker
+import 'map_picker_page.dart';
 
 class CheckoutPage extends StatefulWidget {
   final List<CartItem> selectedItems;
@@ -24,7 +24,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   String selectedShipping = 'Reguler';
   String selectedPayment = 'Transfer Bank';
-  String selectedAddress = ""; // ✅ State untuk alamat
+  
+  // ✅ Alamat dengan tipe Map untuk menyimpan lengkap data
+  Map<String, dynamic> selectedAddress = {
+    "address": "",
+    "lat": 0.0,
+    "lng": 0.0,
+  };
+  
+  bool useMainAddress = false;
 
   List<Voucher> displayedVouchers = [];
   Voucher? selectedVoucher;
@@ -41,6 +49,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
   bool payWithPoints = false;
 
   int userPoints = 0;
+  
+  Map<String, dynamic> mainAddress = {
+    "address": "Belum diatur",
+    "lat": 0.0,
+    "lng": 0.0,
+  };
 
   @override
   void initState() {
@@ -56,6 +70,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
     _refreshVoucher();
 
     userPoints = await LocalStorageService.getPoints();
+    
+    mainAddress = await LocalStorageService.getMainAddress();
+    
+    if (mainAddress['address'] != "Belum diatur" && mainAddress['address'].toString().isNotEmpty) {
+      useMainAddress = true;
+      selectedAddress = Map<String, dynamic>.from(mainAddress);
+    }
 
     if (mounted) {
       setState(() {
@@ -124,6 +145,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
     return price;
   }
+  
+  String get displayAddress {
+    if (useMainAddress && mainAddress['address'] != "Belum diatur") {
+      return mainAddress['address'];
+    } else if (!useMainAddress && selectedAddress['address'].toString().isNotEmpty) {
+      return selectedAddress['address'];
+    } else {
+      return "Pilih Alamat";
+    }
+  }
 
   // ================= UI =================
 
@@ -141,7 +172,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _sectionTitle('Alamat Pengiriman'),
-                      _addressSection(), // ✅ Menggunakan widget alamat baru
+                      _addressSection(),
 
                       _sectionTitle('Metode Pengiriman'),
                       _shippingMethod(),
@@ -177,32 +208,80 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  // ✅ Widget alamat baru dengan Map Picker
   Widget _addressSection() {
-    return Card(
-      child: ListTile(
-        title: Text(
-          selectedAddress.isEmpty
-              ? 'Pilih Alamat'
-              : selectedAddress,
-        ),
-        trailing: const Icon(Icons.location_on),
-        onTap: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const MapPickerPage(),
+    return Column(
+      children: [
+        if (mainAddress['address'] != "Belum diatur" && mainAddress['address'].toString().isNotEmpty)
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: RadioListTile<bool>(
+              value: true,
+              groupValue: useMainAddress,
+              onChanged: (value) {
+                setState(() {
+                  useMainAddress = true;
+                  selectedAddress = Map<String, dynamic>.from(mainAddress);
+                });
+              },
+              title: const Text(
+                'Alamat Utama',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(mainAddress['address'].toString()),
+              controlAffinity: ListTileControlAffinity.leading,
             ),
-          );
+          ),
+        
+        Card(
+          child: RadioListTile<bool>(
+            value: false,
+            groupValue: useMainAddress,
+            onChanged: (value) {
+              setState(() {
+                useMainAddress = false;
+              });
+            },
+            title: const Text(
+              'Alamat Lain',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: useMainAddress 
+                ? null 
+                : Text(selectedAddress['address'].toString().isEmpty ? 'Belum dipilih' : selectedAddress['address'].toString()),
+            controlAffinity: ListTileControlAffinity.leading,
+          ),
+        ),
+        
+        if (!useMainAddress)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(
+              onPressed: _pickAddress,
+              icon: const Icon(Icons.map),
+              label: const Text('Pilih Lokasi di Peta'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 50),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
-          if (result != null) {
-            setState(() {
-              selectedAddress = result;
-            });
-          }
-        },
+  Future<void> _pickAddress() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const MapPickerPage(),
       ),
     );
+
+    // ✅ Handle result sebagai Map
+    if (result != null && result is Map<String, dynamic>) {
+      setState(() {
+        selectedAddress = Map<String, dynamic>.from(result);
+      });
+    }
   }
 
   Widget _shippingMethod() {
@@ -213,12 +292,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
           groupValue: selectedShipping,
           onChanged: (value) => setState(() => selectedShipping = value!),
           title: const Text('Reguler (3–5 hari)'),
+          subtitle: const Text('Rp 10.000'),
         ),
         RadioListTile<String>(
           value: 'Express',
           groupValue: selectedShipping,
           onChanged: (value) => setState(() => selectedShipping = value!),
           title: const Text('Express (1–2 hari)'),
+          subtitle: const Text('Rp 20.000'),
         ),
       ],
     );
@@ -245,22 +326,74 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Widget _orderSummary() {
     return Column(
-      children: items.map((item) {
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Image.asset(
-            item.product.images.first,
-            width: 50,
-            height: 50,
-            fit: BoxFit.cover,
+      children: [
+        ...items.map((item) {
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Image.asset(
+              item.product.images.first,
+              width: 50,
+              height: 50,
+              fit: BoxFit.cover,
+            ),
+            title: Text(item.product.name),
+            subtitle: Text('${item.quantity} x Rp ${item.product.price.toStringAsFixed(0)}'),
+            trailing: Text('Rp ${(item.product.price * item.quantity).toStringAsFixed(0)}'),
+          );
+        }).toList(),
+        const Divider(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Subtotal'),
+              Text('Rp ${totalPrice.toStringAsFixed(0)}'),
+            ],
           ),
-          title: Text(item.product.name),
-          subtitle:
-              Text('${item.quantity} x Rp ${item.product.price.toStringAsFixed(0)}'),
-          trailing:
-              Text('Rp ${(item.product.price * item.quantity).toStringAsFixed(0)}'),
-        );
-      }).toList(),
+        ),
+        if (totalDiscount > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Diskon (${selectedVoucher?.discount.toStringAsFixed(0)}%)'),
+                Text('- Rp ${totalDiscount.toStringAsFixed(0)}',
+                    style: const TextStyle(color: Colors.green)),
+              ],
+            ),
+          ),
+        if (payWithPoints && userPoints > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Poin digunakan'),
+                Text('- Rp ${userPoints.toStringAsFixed(0)}',
+                    style: const TextStyle(color: Colors.green)),
+              ],
+            ),
+          ),
+        const Divider(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Total',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              Text(
+                'Rp ${finalPrice.toStringAsFixed(0)}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -357,23 +490,53 @@ class _CheckoutPageState extends State<CheckoutPage> {
         });
       },
       title: Text('Gunakan Faris Poin (Saldo: $userPoints)'),
+      subtitle: const Text('1 Poin = Rp 1'),
     );
   }
 
   Widget _payButton() {
     return Container(
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.shade300,
+            blurRadius: 4,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              'Rp ${finalPrice.toStringAsFixed(0)}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Total Pembayaran',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                Text(
+                  'Rp ${finalPrice.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                    fontSize: 18, 
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange,
+                  ),
+                ),
+              ],
             ),
           ),
           ElevatedButton(
             onPressed: _payNow,
-            child: const Text('Bayar'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+            ),
+            child: const Text('Bayar Sekarang'),
           ),
         ],
       ),
@@ -383,12 +546,24 @@ class _CheckoutPageState extends State<CheckoutPage> {
   // ================= ACTION =================
 
   void _payNow() async {
-    // ✅ Validasi alamat baru
-    if (selectedAddress.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih alamat dulu')),
-      );
-      return;
+    String finalAddress = "";
+    
+    if (useMainAddress) {
+      if (mainAddress['address'] == "Belum diatur" || mainAddress['address'].toString().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Silakan atur alamat utama terlebih dahulu di halaman Akun')),
+        );
+        return;
+      }
+      finalAddress = mainAddress['address'].toString();
+    } else {
+      if (selectedAddress['address'].toString().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Silakan pilih alamat pengiriman')),
+        );
+        return;
+      }
+      finalAddress = selectedAddress['address'].toString();
     }
 
     if (selectedVoucher != null) {
@@ -405,7 +580,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       totalPrice: totalPrice,
       discount: totalDiscount,
       total: finalPrice,
-      address: selectedAddress, // ✅ Menggunakan selectedAddress
+      address: finalAddress,
       shippingMethod: selectedShipping,
       paymentMethod: selectedPayment,
       status: 'Diproses',
@@ -416,11 +591,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
 
     await LocalStorageService.addOrder(order);
+    await LocalStorageService.clearCart();
 
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Pembayaran berhasil')),
+      const SnackBar(content: Text('Pembayaran berhasil! Pesanan Anda sedang diproses.')),
     );
 
     Navigator.pop(context, true);

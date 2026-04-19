@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart'; // ✅ Import geolocator
+import 'package:geolocator/geolocator.dart';
 
 class MapPickerPage extends StatefulWidget {
   const MapPickerPage({super.key});
@@ -15,10 +15,10 @@ class _MapPickerPageState extends State<MapPickerPage> {
   LatLng selectedLocation = LatLng(-6.2, 106.816666); // default Jakarta
   String address = "Pilih lokasi...";
   
-  // ✅ Tambahkan controller
+  // Tambahkan controller
   final MapController _mapController = MapController();
 
-  // ✅ Fungsi untuk mendapatkan lokasi current
+  // Fungsi untuk mendapatkan lokasi current
   Future<void> _getCurrentLocation() async {
     bool serviceEnabled;
     LocationPermission permission;
@@ -47,7 +47,7 @@ class _MapPickerPageState extends State<MapPickerPage> {
       selectedLocation = userLocation;
     });
 
-    // ✅ Move map ke lokasi user
+    // Move map ke lokasi user
     _mapController.move(userLocation, 15);
     
     _getAddress(userLocation);
@@ -63,8 +63,7 @@ class _MapPickerPageState extends State<MapPickerPage> {
       Placemark place = placemarks.first;
 
       setState(() {
-        address =
-            "${place.street}, ${place.locality}, ${place.administrativeArea}";
+        address = "${place.street}, ${place.locality}, ${place.administrativeArea}";
       });
     } catch (e) {
       setState(() {
@@ -76,7 +75,7 @@ class _MapPickerPageState extends State<MapPickerPage> {
   @override
   void initState() {
     super.initState();
-    _getCurrentLocation(); // ✅ Ambil lokasi user saat init
+    _getCurrentLocation(); // Ambil lokasi user saat init
   }
 
   @override
@@ -86,7 +85,7 @@ class _MapPickerPageState extends State<MapPickerPage> {
       body: Stack(
         children: [
           FlutterMap(
-            mapController: _mapController, // ✅ Tambahkan controller
+            mapController: _mapController, // Tambahkan controller
             options: MapOptions(
               initialCenter: selectedLocation,
               initialZoom: 15,
@@ -99,11 +98,9 @@ class _MapPickerPageState extends State<MapPickerPage> {
             ),
             children: [
               TileLayer(
-                urlTemplate:
-                    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                urlTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
                 userAgentPackageName: 'com.example.faris_store',
               ),
-
               MarkerLayer(
                 markers: [
                   Marker(
@@ -130,8 +127,7 @@ class _MapPickerPageState extends State<MapPickerPage> {
               padding: const EdgeInsets.all(16),
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -140,7 +136,13 @@ class _MapPickerPageState extends State<MapPickerPage> {
                   const SizedBox(height: 8),
                   ElevatedButton(
                     onPressed: () {
-                      Navigator.pop(context, address);
+                      // ✅ Kembalikan Map lengkap dengan alamat dan koordinat
+                      final result = {
+                        "address": address,
+                        "lat": selectedLocation.latitude,
+                        "lng": selectedLocation.longitude,
+                      };
+                      Navigator.pop(context, result);
                     },
                     child: const Text('Gunakan Lokasi Ini'),
                   ),

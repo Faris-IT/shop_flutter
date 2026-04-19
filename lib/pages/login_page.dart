@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:new_project/pages/register_page.dart';
 import '../services/auth_service.dart';
 import '../services/local_storage_service.dart';
 import 'home_page.dart';
@@ -115,6 +116,16 @@ class _LoginPageState extends State<LoginPage> {
                 minimumSize: const Size(double.infinity, 50),
               ),
               child: Text(loading ? "Loading..." : "Login"),
+            ),
+
+            TextButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RegisterPage()),
+                );
+              },
+              child: const Text("Belum punya akun? Daftar"),
             ),
           ],
         ),

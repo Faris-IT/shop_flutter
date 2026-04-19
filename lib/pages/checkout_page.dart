@@ -8,6 +8,7 @@ import '../models/order_model.dart';
 import '../models/voucher_model.dart';
 import '../services/local_storage_service.dart';
 import '../data/voucher_data.dart';
+import 'map_picker_page.dart'; // ✅ Import map picker
 
 class CheckoutPage extends StatefulWidget {
   final List<CartItem> selectedItems;
@@ -23,7 +24,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   String selectedShipping = 'Reguler';
   String selectedPayment = 'Transfer Bank';
-  final TextEditingController addressController = TextEditingController();
+  String selectedAddress = ""; // ✅ State untuk alamat
 
   List<Voucher> displayedVouchers = [];
   Voucher? selectedVoucher;
@@ -37,9 +38,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Map<String, bool> voucherStatus = {};
 
-  bool payWithPoints = false; // ✅ Tambahan
+  bool payWithPoints = false;
 
-  int userPoints = 0; // ✅ poin user
+  int userPoints = 0;
 
   @override
   void initState() {
@@ -54,7 +55,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     voucherStatus = await LocalStorageService.getVoucherStatus();
     _refreshVoucher();
 
-    userPoints = await LocalStorageService.getPoints(); // Ambil poin user
+    userPoints = await LocalStorageService.getPoints();
 
     if (mounted) {
       setState(() {
@@ -118,7 +119,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   double get finalPrice {
     double price = totalPrice - totalDiscount;
     if (payWithPoints) {
-      // Jika bayar pakai poin
       price -= userPoints.toDouble();
       if (price < 0) price = 0;
     }
@@ -141,7 +141,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _sectionTitle('Alamat Pengiriman'),
-                      _addressSection(),
+                      _addressSection(), // ✅ Menggunakan widget alamat baru
 
                       _sectionTitle('Metode Pengiriman'),
                       _shippingMethod(),
@@ -177,13 +177,30 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ✅ Widget alamat baru dengan Map Picker
   Widget _addressSection() {
-    return TextField(
-      controller: addressController,
-      maxLines: 3,
-      decoration: const InputDecoration(
-        hintText: 'Masukkan alamat lengkap',
-        border: OutlineInputBorder(),
+    return Card(
+      child: ListTile(
+        title: Text(
+          selectedAddress.isEmpty
+              ? 'Pilih Alamat'
+              : selectedAddress,
+        ),
+        trailing: const Icon(Icons.location_on),
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const MapPickerPage(),
+            ),
+          );
+
+          if (result != null) {
+            setState(() {
+              selectedAddress = result;
+            });
+          }
+        },
       ),
     );
   }
@@ -366,19 +383,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
   // ================= ACTION =================
 
   void _payNow() async {
-    if (addressController.text.isEmpty) {
+    // ✅ Validasi alamat baru
+    if (selectedAddress.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Alamat harus diisi')),
+        const SnackBar(content: Text('Pilih alamat dulu')),
       );
       return;
     }
 
-    // ✅ Gunakan voucher jika ada
     if (selectedVoucher != null) {
       await LocalStorageService.useVoucher(selectedVoucher!.id);
     }
 
-    // ✅ Kurangi poin jika bayar dengan poin
     if (payWithPoints) {
       await LocalStorageService.subtractPoints(userPoints);
     }
@@ -389,13 +405,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
       totalPrice: totalPrice,
       discount: totalDiscount,
       total: finalPrice,
-      address: addressController.text,
+      address: selectedAddress, // ✅ Menggunakan selectedAddress
       shippingMethod: selectedShipping,
       paymentMethod: selectedPayment,
       status: 'Diproses',
       voucherTitle: selectedVoucher?.title,
       voucherDiscount: selectedVoucher?.discount,
-      usedPoints: payWithPoints ? userPoints : 0, // ✅ catat poin
+      usedPoints: payWithPoints ? userPoints : 0,
       createdAt: DateTime.now(),
     );
 

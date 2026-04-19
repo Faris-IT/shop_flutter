@@ -6,25 +6,34 @@ import '../models/product_model.dart';
 import '../models/review_model.dart';
 
 class LocalStorageService {
-  static const String cartKey = 'cart';
-  static const String orderKey = 'orders';
-  static const String wishlistKey = 'wishlist';
   static const String voucherKey = 'voucher_status';
-  static const String pointKey = 'points';
-  static const String snakeHighScoreKey = 'snake_high_score'; // ✅ HIGH SCORE SNAKE
-  static const String wheelHighScoreKey = 'wheel_high_score'; // ✅ HIGH SCORE WHEEL (opsional)
+  static const String snakeHighScoreKey = 'snake_high_score';
+  static const String wheelHighScoreKey = 'wheel_high_score';
+
+  // =================== USER HELPER ===================
+
+  static Future<String> _getUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('current_user_id') ?? 'guest';
+  }
+
+  static String _key(String base, String userId) => '${base}_$userId';
 
   // =================== CART ===================
 
   static Future<void> saveCart(List<CartItem> items) async {
     final prefs = await SharedPreferences.getInstance();
+    final userId = await _getUserId();
+
     final jsonList = items.map((e) => jsonEncode(e.toMap())).toList();
-    await prefs.setStringList(cartKey, jsonList);
+    await prefs.setStringList(_key('cart', userId), jsonList);
   }
 
   static Future<List<CartItem>> getCart() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(cartKey) ?? [];
+    final userId = await _getUserId();
+
+    final jsonList = prefs.getStringList(_key('cart', userId)) ?? [];
 
     return jsonList
         .map((jsonStr) => CartItem.fromMap(jsonDecode(jsonStr)))
@@ -62,20 +71,25 @@ class LocalStorageService {
 
   static Future<void> clearCart() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(cartKey);
+    final userId = await _getUserId();
+    await prefs.remove(_key('cart', userId));
   }
 
   // =================== ORDER ===================
 
   static Future<void> saveOrders(List<Order> orders) async {
     final prefs = await SharedPreferences.getInstance();
+    final userId = await _getUserId();
+
     final jsonList = orders.map((e) => jsonEncode(e.toMap())).toList();
-    await prefs.setStringList(orderKey, jsonList);
+    await prefs.setStringList(_key('orders', userId), jsonList);
   }
 
   static Future<List<Order>> getOrders() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(orderKey) ?? [];
+    final userId = await _getUserId();
+
+    final jsonList = prefs.getStringList(_key('orders', userId)) ?? [];
 
     return jsonList
         .map((jsonStr) => Order.fromMap(jsonDecode(jsonStr)))
@@ -90,20 +104,25 @@ class LocalStorageService {
 
   static Future<void> clearOrders() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(orderKey);
+    final userId = await _getUserId();
+    await prefs.remove(_key('orders', userId));
   }
 
   // =================== WISHLIST ===================
 
   static Future<void> saveWishlist(List<Product> items) async {
     final prefs = await SharedPreferences.getInstance();
+    final userId = await _getUserId();
+
     final jsonList = items.map((e) => jsonEncode(e.toMap())).toList();
-    await prefs.setStringList(wishlistKey, jsonList);
+    await prefs.setStringList(_key('wishlist', userId), jsonList);
   }
 
   static Future<List<Product>> getWishlist() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(wishlistKey) ?? [];
+    final userId = await _getUserId();
+
+    final jsonList = prefs.getStringList(_key('wishlist', userId)) ?? [];
 
     return jsonList.map((e) => Product.fromMap(jsonDecode(e))).toList();
   }
@@ -134,7 +153,8 @@ class LocalStorageService {
 
   static Future<void> clearWishlist() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(wishlistKey);
+    final userId = await _getUserId();
+    await prefs.remove(_key('wishlist', userId));
   }
 
   // =================== REVIEW ===================
@@ -159,16 +179,12 @@ class LocalStorageService {
         .toList();
   }
 
-  // =================== REVIEW LOGIC ===================
-
   static Future<bool> hasPurchased(int productId) async {
     final orders = await getOrders();
 
     for (var order in orders) {
       for (var item in order.items) {
-        if (item.product.id == productId) {
-          return true;
-        }
+        if (item.product.id == productId) return true;
       }
     }
     return false;
@@ -208,8 +224,7 @@ class LocalStorageService {
 
     if (data == null) return {};
 
-    final decoded = jsonDecode(data);
-    return Map<String, bool>.from(decoded);
+    return Map<String, bool>.from(jsonDecode(data));
   }
 
   static Future<void> useVoucher(String id) async {
@@ -228,78 +243,58 @@ class LocalStorageService {
 
   // =================== FARIS POINT ===================
 
-  // Ambil poin
   static Future<int> getPoints() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(pointKey) ?? 1000; // default awal 1000 poin
+    final userId = await _getUserId();
+
+    return prefs.getInt(_key('points', userId)) ?? 1000;
   }
 
-  // Set poin
   static Future<void> setPoints(int points) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(pointKey, points);
+    final userId = await _getUserId();
+
+    await prefs.setInt(_key('points', userId), points);
   }
 
-  // Tambah poin
   static Future<void> addPoints(int amount) async {
     final current = await getPoints();
     await setPoints(current + amount);
   }
 
-  // Kurangi poin
   static Future<void> subtractPoints(int amount) async {
     final current = await getPoints();
     final newPoints = (current - amount).clamp(0, current);
     await setPoints(newPoints);
   }
 
-  // =================== SNAKE GAME HIGH SCORE ===================
+  // =================== GAME (GLOBAL) ===================
 
-  /// Mendapatkan high score game ular
   static Future<int> getSnakeHighScore() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(snakeHighScoreKey) ?? 0;
   }
 
-  /// Menyimpan high score game ular
   static Future<void> setSnakeHighScore(int score) async {
     final prefs = await SharedPreferences.getInstance();
-    final currentHighScore = await getSnakeHighScore();
-    
-    // Hanya simpan jika score baru lebih besar
-    if (score > currentHighScore) {
+    final current = await getSnakeHighScore();
+
+    if (score > current) {
       await prefs.setInt(snakeHighScoreKey, score);
     }
   }
 
-  /// Reset high score game ular (opsional, untuk testing)
-  static Future<void> resetSnakeHighScore() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(snakeHighScoreKey);
-  }
-
-  // =================== SPIN WHEEL HIGH SCORE (Opsional) ===================
-
-  /// Mendapatkan high score spin wheel
   static Future<int> getWheelHighScore() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(wheelHighScoreKey) ?? 0;
   }
 
-  /// Menyimpan high score spin wheel
   static Future<void> setWheelHighScore(int score) async {
     final prefs = await SharedPreferences.getInstance();
-    final currentHighScore = await getWheelHighScore();
-    
-    // Hanya simpan jika score baru lebih besar
-    if (score > currentHighScore) {
+    final current = await getWheelHighScore();
+
+    if (score > current) {
       await prefs.setInt(wheelHighScoreKey, score);
     }
-  }
-
-  /// Reset high score spin wheel (opsional, untuk testing)
-  static Future<void> resetWheelHighScore() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(wheelHighScoreKey);
   }
 }

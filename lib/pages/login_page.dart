@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:new_project/pages/register_page.dart';
-import '../services/auth_service.dart';
 import '../services/local_storage_service.dart';
 import 'home_page.dart';
 
@@ -17,7 +16,7 @@ class _LoginPageState extends State<LoginPage> {
 
   bool loading = false;
 
-  void login() async {
+  Future<void> login() async {
     // Validasi input tidak boleh kosong
     if (usernameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -35,34 +34,46 @@ class _LoginPageState extends State<LoginPage> {
 
     setState(() => loading = true);
 
-    final user = await AuthService.login(
-      usernameController.text.trim(),
-      passwordController.text.trim(),
-    );
+    try {
+      // 🔥 STEP 9 — HAPUS AuthService.login, GANTI dengan LocalStorageService.login
+      final user = await LocalStorageService.login(
+        usernameController.text.trim(),
+        passwordController.text.trim(),
+      );
 
-    setState(() => loading = false);
-
-    if (user != null) {
-      // ✅ Simpan data user yang login ke LocalStorageService
-      await LocalStorageService.setCurrentUser(user.id, user.username);
-      
-      // ✅ Optional: Tambahkan poin awal jika user baru (bisa disesuaikan)
-      // await LocalStorageService.addPoints(100); // Contoh tambah poin saat login
-      
       if (!mounted) return;
-      
+
+      if (user != null) {
+        // 🔥 STEP 9 — Simpan user yang login
+        await LocalStorageService.setCurrentUser(user.id);
+        
+        // Simpan juga ke legacy system untuk kompatibilitas
+        await LocalStorageService.setCurrentUserLegacy(user.id, user.username);
+        
+        if (!mounted) return;
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Selamat datang, ${user.username}!")),
+        );
+        
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomePage()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Login gagal! Username atau password salah")),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Selamat datang, ${user.username}!")),
+        SnackBar(content: Text("Terjadi kesalahan: ${e.toString()}")),
       );
-      
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomePage()),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Login gagal! Username atau password salah")),
-      );
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
   }
 
@@ -114,8 +125,19 @@ class _LoginPageState extends State<LoginPage> {
               onPressed: loading ? null : login,
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 50),
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
               ),
-              child: Text(loading ? "Loading..." : "Login"),
+              child: loading 
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text("Login"),
             ),
 
             TextButton(

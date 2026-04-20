@@ -4,11 +4,16 @@ import '../models/cart_item_model.dart';
 import '../models/order_model.dart';
 import '../models/product_model.dart';
 import '../models/review_model.dart';
+import '../models/user_model.dart';
 
 class LocalStorageService {
   static const String voucherKey = 'voucher_status';
   static const String snakeHighScoreKey = 'snake_high_score';
   static const String wheelHighScoreKey = 'wheel_high_score';
+
+  // =================== USER LIST ===================
+  static const String userKey = 'users';
+  static const String currentUserKey = 'current_user';
 
   // =================== ALAMAT UTAMA ===================
   static const String mainAddressKey = 'main_address';
@@ -48,18 +53,81 @@ class LocalStorageService {
 
   // =================== USER MANAGEMENT ===================
   
-  /// Simpan user yang sedang login
-  static Future<void> setCurrentUser(String userId, String username) async {
+  /// 📦 STEP 2 — SIMPAN USER LIST
+  static Future<void> saveUsers(List<UserModel> users) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = users.map((u) => jsonEncode(u.toMap())).toList();
+    await prefs.setStringList(userKey, jsonList);
+  }
+
+  /// 📦 STEP 3 — AMBIL USER LIST
+  static Future<List<UserModel>> getUsers() async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = prefs.getStringList(userKey);
+
+    if (jsonList == null) return [];
+
+    return jsonList
+        .map((e) => UserModel.fromMap(jsonDecode(e)))
+        .toList();
+  }
+
+  /// 📦 STEP 4 — TAMBAH USER (REGISTER)
+  static Future<void> addUser(UserModel user) async {
+    final users = await getUsers();
+    users.add(user);
+    await saveUsers(users);
+  }
+
+  /// 📦 STEP 5 — CEK USERNAME
+  static Future<bool> isUsernameExist(String username) async {
+    final users = await getUsers();
+    return users.any((u) => u.username == username);
+  }
+
+  /// 📦 STEP 6 — LOGIN SYSTEM
+  static Future<UserModel?> login(String username, String password) async {
+    final users = await getUsers();
+
+    try {
+      return users.firstWhere(
+        (u) => u.username == username && u.password == password,
+      );
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 📦 STEP 7 — SIMPAN CURRENT USER
+  static Future<void> setCurrentUser(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(currentUserKey, userId);
+  }
+
+  static Future<String?> getCurrentUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(currentUserKey);
+  }
+
+  static Future<void> clearCurrentUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(currentUserKey);
+  }
+
+  /// Simpan user yang sedang login (legacy - untuk kompatibilitas)
+  static Future<void> setCurrentUserLegacy(String userId, String username) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(currentUserIdKey, userId);
     await prefs.setString(usernameKey, username);
+    await setCurrentUser(userId);
   }
 
   /// Hapus user yang sedang login (logout)
-  static Future<void> clearCurrentUser() async {
+  static Future<void> clearCurrentUserLegacy() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(currentUserIdKey);
     await prefs.remove(usernameKey);
+    await clearCurrentUser();
   }
 
   /// Cek apakah user sudah login

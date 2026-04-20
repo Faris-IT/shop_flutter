@@ -13,43 +13,7 @@ class LocalStorageService {
 
   // =================== USER LIST ===================
   static const String userKey = 'users';
-  static const String currentUserKey = 'current_user';
-
-  // =================== ALAMAT UTAMA ===================
-  static const String mainAddressKey = 'main_address';
-
-  static Future<void> setMainAddress(Map<String, dynamic> data) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(mainAddressKey, jsonEncode(data));
-  }
-
-  static Future<Map<String, dynamic>> getMainAddress() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(mainAddressKey);
-
-    if (data == null) {
-      return {
-        "address": "Belum diatur",
-        "lat": 0.0,
-        "lng": 0.0,
-      };
-    }
-
-    return Map<String, dynamic>.from(jsonDecode(data));
-  }
-
-  // =================== USER HELPER ===================
-
-  static Future<String> _getUserId() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('current_user_id') ?? 'guest';
-  }
-
-  static String _key(String base, String userId) => '${base}_$userId';
-
-  // Keys untuk user data
-  static const String currentUserIdKey = 'current_user_id';
-  static const String usernameKey = 'username';
+  static const String currentUserKey = 'current_user_id';
 
   // =================== USER MANAGEMENT ===================
   
@@ -98,21 +62,100 @@ class LocalStorageService {
     }
   }
 
-  /// 📦 STEP 7 — SIMPAN CURRENT USER
+  // =================== CURRENT USER ===================
+
+  /// Ambil user aktif
+  static Future<String> getCurrentUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(currentUserKey) ?? '';
+  }
+
+  /// Set user aktif
   static Future<void> setCurrentUser(String userId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(currentUserKey, userId);
   }
 
-  static Future<String?> getCurrentUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(currentUserKey);
-  }
-
+  /// Logout user
   static Future<void> clearCurrentUser() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(currentUserKey);
   }
+
+  /// Cek apakah user sudah login
+  static Future<bool> isLoggedIn() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString(currentUserKey);
+    return userId != null && userId.isNotEmpty;
+  }
+
+  /// Ambil username user yang login
+  static Future<String> getUsername() async {
+    final userId = await getCurrentUserId();
+    if (userId.isEmpty) return 'Guest';
+    
+    final users = await getUsers();
+    final user = users.firstWhere(
+      (u) => u.id == userId,
+      orElse: () => UserModel(id: '', username: 'Guest', password: '', isSeller: false),
+    );
+    return user.username;
+  }
+
+  // =================== MAIN ADDRESS (PER USER) ===================
+
+  /// 🔑 key dinamis berdasarkan user
+  static Future<String> _addressKey() async {
+    final userId = await getCurrentUserId();
+    return 'main_address_$userId';
+  }
+
+  /// Simpan alamat utama
+  static Future<void> setMainAddress(Map<String, dynamic> address) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = await _addressKey();
+
+    await prefs.setString(key, jsonEncode(address));
+  }
+
+  /// Ambil alamat utama
+  static Future<Map<String, dynamic>> getMainAddress() async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = await _addressKey();
+
+    final data = prefs.getString(key);
+
+    if (data == null) {
+      return {
+        "address": "Belum diatur",
+        "lat": 0.0,
+        "lng": 0.0,
+      };
+    }
+
+    return Map<String, dynamic>.from(jsonDecode(data));
+  }
+
+  /// Reset alamat (opsional)
+  static Future<void> clearMainAddress() async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = await _addressKey();
+    await prefs.remove(key);
+  }
+
+  // =================== USER HELPER (LEGACY) ===================
+
+  static Future<String> _getUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString(currentUserKey);
+    return userId ?? 'guest';
+  }
+
+  static String _key(String base, String userId) => '${base}_$userId';
+
+  // Keys untuk legacy
+  static const String currentUserIdKey = 'current_user_id';
+  static const String usernameKey = 'username';
 
   /// Simpan user yang sedang login (legacy - untuk kompatibilitas)
   static Future<void> setCurrentUserLegacy(String userId, String username) async {
@@ -122,37 +165,12 @@ class LocalStorageService {
     await setCurrentUser(userId);
   }
 
-  /// Hapus user yang sedang login (logout)
+  /// Hapus user yang sedang login (logout) legacy
   static Future<void> clearCurrentUserLegacy() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(currentUserIdKey);
     await prefs.remove(usernameKey);
     await clearCurrentUser();
-  }
-
-  /// Cek apakah user sudah login
-  static Future<bool> isLoggedIn() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getString(currentUserIdKey);
-    return userId != null && userId != 'guest';
-  }
-
-  /// Ambil username user yang login
-  static Future<String> getUsername() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(usernameKey) ?? 'Guest';
-  }
-
-  /// Set username (digunakan saat update profile)
-  static Future<void> setUsername(String name) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(usernameKey, name);
-  }
-
-  /// Ambil userId user yang login
-  static Future<String> getCurrentUserId() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(currentUserIdKey) ?? 'guest';
   }
 
   // =================== CART ===================

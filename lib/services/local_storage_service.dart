@@ -333,33 +333,47 @@ class LocalStorageService {
         .toList();
   }
 
+  // 🔥 UPDATE hasPurchased() - WAJIB filter berdasarkan userId
   static Future<bool> hasPurchased(int productId) async {
     final orders = await getOrders();
+    final userId = await getCurrentUserId();
+
+    if (userId.isEmpty) return false;
 
     for (var order in orders) {
+      // ✅ pastikan order milik user ini
+      if (order.userId != userId) continue;
+
       for (var item in order.items) {
-        if (item.product.id == productId) return true;
+        if (item.product.id == productId) {
+          return true;
+        }
       }
     }
     return false;
   }
 
+  // 🔥 Ganti getUserReview - berdasarkan userId
   static Future<Review?> getUserReview(int productId) async {
     final reviews = await getReviews(productId);
+    final userId = await getCurrentUserId();
+
+    if (userId.isEmpty) return null;
 
     try {
-      return reviews.firstWhere((r) => r.username == 'Kamu');
+      return reviews.firstWhere((r) => r.userId == userId);
     } catch (e) {
       return null;
     }
   }
 
+  // 🔥 Ganti addOrUpdateReview - berdasarkan userId
   static Future<void> addOrUpdateReview(
       int productId, Review newReview) async {
     final reviews = await getReviews(productId);
+    final userId = await getCurrentUserId();
 
-    final index =
-        reviews.indexWhere((r) => r.username == 'Kamu');
+    final index = reviews.indexWhere((r) => r.userId == userId);
 
     if (index != -1) {
       reviews[index] = newReview;

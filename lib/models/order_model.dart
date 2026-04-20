@@ -2,6 +2,7 @@ import 'cart_item_model.dart';
 
 class Order {
   final int id; // unik
+  final String userId; // ✅ TAMBAHAN: ID user yang melakukan order
   final List<CartItem> items;
 
   final double totalPrice; // 🔥 harga sebelum diskon
@@ -21,6 +22,7 @@ class Order {
 
   Order({
     required this.id,
+    required this.userId, // ✅ WAJIB
     required this.items,
     required this.totalPrice,
     required this.discount,
@@ -39,6 +41,7 @@ class Order {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'userId': userId, // ✅ TAMBAHAN
       'items': items.map((e) => e.toMap()).toList(),
 
       'totalPrice': totalPrice,
@@ -62,7 +65,7 @@ class Order {
   factory Order.fromMap(Map<String, dynamic> map) {
     return Order(
       id: map['id'],
-
+      userId: map['userId'] ?? '', // ✅ TAMBAHAN dengan fallback
       items: List<CartItem>.from(
         (map['items'] as List).map((e) => CartItem.fromMap(e)),
       ),
@@ -89,6 +92,7 @@ class Order {
   // --------------------- COPY WITH ---------------------
   Order copyWith({
     int? id,
+    String? userId,
     List<CartItem>? items,
     double? totalPrice,
     double? discount,
@@ -104,6 +108,7 @@ class Order {
   }) {
     return Order(
       id: id ?? this.id,
+      userId: userId ?? this.userId,
       items: items ?? this.items,
       totalPrice: totalPrice ?? this.totalPrice,
       discount: discount ?? this.discount,

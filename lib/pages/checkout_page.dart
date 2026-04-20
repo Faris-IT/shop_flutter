@@ -903,8 +903,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
       paymentDetail = 'E-Wallet - $selectedEWallet';
     }
 
+    // ✅ Ambil userId dari user yang sedang login
+    final userId = await LocalStorageService.getCurrentUserId();
+
+    // ✅ Buat order dengan userId
     final order = Order(
       id: DateTime.now().millisecondsSinceEpoch,
+      userId: userId, // ✅ WAJIB: ID user yang melakukan order
       items: items,
       totalPrice: subtotal + shippingCost,
       discount: totalDiscount,

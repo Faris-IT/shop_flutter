@@ -59,7 +59,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         await LocalStorageService.getUserReview(widget.product.id);
 
     if (userReview != null) {
-      userRating = userReview!.rating;
+      userRating = userReview!.rating.toInt();
       _reviewController.text = userReview!.comment;
     }
 
@@ -252,10 +252,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     onPressed: () async {
                       if (_reviewController.text.isEmpty) return;
 
+                      // ✅ UPDATE: Ambil userId dan username dari user yang login
+                      final userId = await LocalStorageService.getCurrentUserId();
+                      final username = await LocalStorageService.getUsername();
+
                       final newReview = Review(
-                        username: 'Kamu',
-                        rating: userRating,
+                        userId: userId,
+                        username: username,
+                        rating: userRating.toDouble(),
                         comment: _reviewController.text,
+                        date: DateTime.now(),
                       );
 
                       await LocalStorageService.addOrUpdateReview(
@@ -282,7 +288,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               title: Row(
                 children: [
                   Text(r.username),
-                  if (r.username == 'Kamu')
+                  // ✅ UPDATE: Cek berdasarkan userId bukan username
+                  if (r.userId == userReview?.userId)
                     const Padding(
                       padding: EdgeInsets.only(left: 6),
                       child: Text(
@@ -297,11 +304,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 children: [
                   Row(
                     children: List.generate(
-                        r.rating,
+                        r.rating.toInt(),
                         (_) => const Icon(Icons.star,
                             size: 14, color: Colors.orange)),
                   ),
                   Text(r.comment),
+                  const SizedBox(height: 4),
+                  Text(
+                    _formatDate(r.date),
+                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  ),
                 ],
               ),
             ),
@@ -309,6 +321,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         ),
       ],
     );
+  }
+
+  // Helper untuk format tanggal
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
   // ================= QUANTITY =================

@@ -118,16 +118,6 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ),
             const SizedBox(height: 8),
-            CheckboxListTile(
-              value: isSeller,
-              onChanged: (val) {
-                setState(() => isSeller = val ?? false);
-              },
-              title: const Text('Daftar sebagai Seller'),
-              subtitle: const Text('Akses untuk menjual produk'),
-              activeColor: Colors.orange,
-            ),
-            const SizedBox(height: 20),
             ElevatedButton(
               onPressed: isLoading ? null : _register,
               style: ElevatedButton.styleFrom(

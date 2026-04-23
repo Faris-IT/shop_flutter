@@ -225,13 +225,7 @@ class _AccountPageState extends State<AccountPage> {
               }
             },
           ),
-          const Divider(height: 1),
-
-          const ListTile(
-            leading: Icon(Icons.settings, color: Colors.orange),
-            title: Text('Pengaturan'),
-            trailing: Icon(Icons.chevron_right),
-          ),
+          
         ],
       ),
     );

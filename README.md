@@ -95,7 +95,7 @@ Ini proyek pembelajaran. Pembayaran hanya simulasi, dan data (termasuk password)
 ## 👨‍💻 Pembuat
 
 **Muhammad Faris** · Bogor, Indonesia
-[GitHub](https://github.com/Faris-IT) · [Instagram](https://instagram.com/m_faris101) · [YouTube](https://youtube.com/@kodesingkat)
+[GitHub](https://github.com/Faris-IT) · [Instagram](https://instagram.com/m_faris101)
 
 ## 📄 Lisensi
 

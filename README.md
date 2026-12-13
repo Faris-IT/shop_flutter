@@ -39,7 +39,15 @@ Poin bisa dipakai sebagai potongan harga saat checkout (1 poin = Rp 1).
 
 ## 📸 Tampilan
 
-> Screenshot segera ditambahkan.
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/login.png" width="180" alt="Halaman login"><br><sub><b>Login</b></sub></td>
+    <td align="center"><img src="docs/screenshots/home.png" width="180" alt="Beranda"><br><sub><b>Beranda</b></sub></td>
+    <td align="center"><img src="docs/screenshots/detail.png" width="180" alt="Detail produk"><br><sub><b>Detail Produk</b></sub></td>
+    <td align="center"><img src="docs/screenshots/checkout.png" width="180" alt="Checkout"><br><sub><b>Checkout</b></sub></td>
+    <td align="center"><img src="docs/screenshots/game.png" width="180" alt="Mini game"><br><sub><b>Mini Game</b></sub></td>
+  </tr>
+</table>
 
 ## 🛠️ Teknologi
 
